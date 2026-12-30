@@ -1,0 +1,26 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      # Real servers and real connections: kill the server, then replace it.
+      - run: npm run crash kill
+      - run: npm run crash update
+      - run: docker build -t storyboard .
+      - run: |
+          docker run -d --name app -p 3000:3000 storyboard
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 1 http://localhost:3000/healthz

@@ -1,0 +1,70 @@
+# Storyboard
+
+A storyboard that several people draw and write together, at the same time. If the
+internet drops, everyone keeps working, and nothing is lost when it comes back.
+
+## How it works
+
+A board is never sent as a whole. People send small changes, such as "this line on
+shot 2", and anyone with the same changes sees the same board, whatever order they
+arrived in.
+
+1. A change shows on your own screen at once. The browser holds on to it until the
+   server says it's saved.
+2. The server checks it, writes it to SQLite, and only then says "saved" and tells
+   the others.
+3. After a lost connection, the browser asks for what it missed and sends what it
+   still holds. The server ignores changes it already has.
+
+I wrote the merging code myself, in [board/](board), to understand it. In a product I
+would start with a library such as [Yjs](https://yjs.dev).
+
+### When two people change the same thing
+
+| They both | What happens |
+| --- | --- |
+| write in one caption | Both sentences stay whole. Each letter remembers which letter it was typed beside, a method from [The Art of the Fugue](https://arxiv.org/abs/2305.00583). |
+| draw in one frame | Both drawings stay. |
+| move a shot, or change its length | The later one wins. "Later" is a counter, not a clock, because clocks on phones are often wrong. |
+| delete a shot and work on it | The shot comes back with a note. A delete only counts for work that person had seen. |
+
+Undo only undoes your own work.
+
+## The code
+
+| Folder | What it holds |
+| --- | --- |
+| `board/` | The merging code. The browser and the server run the same files. |
+| `server/` | The live connections and the database file. |
+| `web/` | The pages, in React. |
+| `test/` | Random edits, limits, and crashes. |
+
+## Run it
+
+You need Node 22.18 or later.
+
+```sh
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000`, start a storyboard, and open its link in a second window.
+
+## Test it
+
+```sh
+npm test               # random edits with changes lost, repeated and out of order
+npm run crash kill     # 20 people edit while the server is killed again and again
+npm run crash update   # 20 people edit while a new version replaces the old one
+```
+
+Each test ends by comparing every board, and fails if two differ or a change is missing.
+
+## Put it online
+
+It runs on [my own deploy platform](https://github.com/Exclusiveideas/deploy-platform).
+Any server that runs the `Dockerfile` and passes WebSockets on will do. Boards are kept
+in the folder named by `STORAGE_DIR`.
+
+Two versions can have the database open at once, so an update doesn't stop anyone's work.
+Changes to its tables must still make sense to the version before.

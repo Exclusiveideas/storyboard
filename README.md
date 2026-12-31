@@ -90,6 +90,8 @@ Each test ends by comparing every board, and fails if two differ or a change is 
 ## Put it online
 
 It runs on [my own deploy platform](https://github.com/Exclusiveideas/deploy-platform).
+When a change reaches `main` and every test passes, the `deploy` job in
+`.github/workflows/ci.yml` tells the platform to build it and put it online.
 Any server that runs the `Dockerfile` and passes WebSockets on will do. Boards are kept
 in the folder named by `STORAGE_DIR`.
 

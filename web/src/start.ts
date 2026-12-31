@@ -26,8 +26,11 @@ export function fill(board: Board) {
     // As above.
   }
   if (first?.title) board.retitle(first.title);
-  const scenes = first?.scenes ?? [];
-  // At least three frames: a beginning, a middle and an end.
+  hang(board, first?.scenes ?? []);
+}
+
+/** Hang these scenes, with at least three frames: a beginning, a middle and an end. */
+export function hang(board: Board, scenes: Scene[]) {
   for (let i = 0; i < Math.max(3, scenes.length); i++) {
     const shot = board.add();
     const scene = scenes[i];

@@ -15,6 +15,8 @@ export function Invite() {
     }
     setTimeout(() => setSaid("Copy the link"), 2500);
   };
+  // On a phone, this opens the list of apps and people to send it to.
+  const send = "share" in navigator && matchMedia("(pointer: coarse)").matches;
   return (
     <Hang
       className="invite"
@@ -27,12 +29,17 @@ export function Invite() {
       {() => (
         <>
           <h3>Bring the crew in</h3>
-          <p>Anyone with the link can draw here, up to {limits.people} people at once.</p>
-          <div className="code" role="img" aria-label="A code that opens this board" dangerouslySetInnerHTML={{ __html: renderSVG(link, { border: 0, blackColor: "#1c1716" }) }} />
-          <p>Or point a phone’s camera at this.</p>
-          <button className="main" onClick={() => void copy()}>
+          <p>Send them the link. They can draw and write as soon as it opens, up to {limits.people} people at once.</p>
+          {send && (
+            <button className="main" onClick={() => void navigator.share({ url: link }).catch(() => {})}>
+              Send the link
+            </button>
+          )}
+          <button className={send ? "link" : "main"} onClick={() => void copy()}>
             {said}
           </button>
+          <div className="code" role="img" aria-label="A code that opens this wall" dangerouslySetInnerHTML={{ __html: renderSVG(link, { border: 0, blackColor: "#1c1716" }) }} />
+          <p>Someone beside you can point their phone’s camera at this.</p>
         </>
       )}
     </Hang>

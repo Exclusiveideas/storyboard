@@ -8,7 +8,7 @@ import { of, type Other } from "./People.tsx";
 import { ask } from "./words.ts";
 
 type Held = { shot: string; to: number; x: number; y: number; width: number };
-type Props = { live: LiveBoard; shots: Shot[]; others: Other[]; onOpen: (shot: string) => void; onDeleted: (shot: string, number: number) => void };
+type Props = { live: Pick<LiveBoard, "board" | "full" | "roomForShots" | "here">; shots: Shot[]; others: Other[]; onOpen: (shot: string) => void; onDeleted: (shot: string, number: number) => void };
 
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -16,7 +16,9 @@ const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 export function Wall({ live, shots, others, onOpen, onDeleted }: Props) {
   const { board } = live;
   const wall = useRef<HTMLOListElement>(null);
-  const [held, setHeld] = useState<Held | null>(null);
+  const [held, show] = useState<Held | null>(null);
+  const latest = useRef<Held | null>(null); // a quick hand lets go before the page has drawn the last move
+  const setHeld = (to: Held | null) => show((latest.current = to));
   const grab = useRef<{ shot: string; dx: number; dy: number; startX: number; startY: number; width: number; slots: DOMRect[] } | null>(null);
 
   // While you hold a shot, the others make room where it would go.
@@ -57,16 +59,17 @@ export function Wall({ live, shots, others, onOpen, onDeleted }: Props) {
   };
   const move = (e: globalThis.PointerEvent) => {
     const g = grab.current;
-    if (!g || (!held && Math.hypot(e.clientX - g.startX, e.clientY - g.startY) < 5)) return;
+    if (!g || (!latest.current && Math.hypot(e.clientX - g.startX, e.clientY - g.startY) < 5)) return;
     if (e.clientY < 70) scrollBy(0, -14);
     if (e.clientY > innerHeight - 70) scrollBy(0, 14);
     const [x, y] = [e.clientX + scrollX, e.clientY + scrollY];
     const over = g.slots.findIndex((s) => x >= s.left - 15 && x <= s.right + 15 && y >= s.top - 15 && y <= s.bottom + 15);
-    const to = over >= 0 ? over : (held?.to ?? shots.findIndex((s) => s.id === g.shot));
+    const to = over >= 0 ? over : (latest.current?.to ?? shots.findIndex((s) => s.id === g.shot));
     setHeld({ shot: g.shot, to, x: e.clientX - g.dx, y: e.clientY - g.dy, width: g.width });
   };
   const drop = (keep: boolean) => {
-    if (keep && held && lifted && shots.indexOf(lifted) !== held.to) board.move(held.shot, held.to);
+    const last = latest.current;
+    if (keep && last && shots.some((s, i) => s.id === last.shot && i !== last.to)) board.move(last.shot, last.to);
     grab.current = null;
     setHeld(null);
   };
@@ -151,11 +154,11 @@ export function Wall({ live, shots, others, onOpen, onDeleted }: Props) {
             <Grip /> {number}
           </button>
           <div className="time" role="group" aria-label={`How long shot ${number} stays on screen`}>
-            <button onClick={() => board.setSeconds(shot.id, shot.seconds - 1)} disabled={shot.seconds <= 1} aria-label="One second shorter">
+            <button onClick={() => board.setSeconds(shot.id, shot.seconds - 1)} disabled={shot.seconds <= 1} aria-label="One second shorter" title="One second shorter">
               <Minus />
             </button>
             <output>{shot.seconds} s</output>
-            <button onClick={() => board.setSeconds(shot.id, shot.seconds + 1)} disabled={shot.seconds >= 20} aria-label="One second longer">
+            <button onClick={() => board.setSeconds(shot.id, shot.seconds + 1)} disabled={shot.seconds >= 20} aria-label="One second longer" title="One second longer">
               <Plus />
             </button>
           </div>

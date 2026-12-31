@@ -120,6 +120,9 @@ export function Screen({ shots, title, onClose }: { shots: Shot[]; title: string
               </li>
             ))}
           </ol>
+          <span className="nth" aria-hidden>
+            {at + 1} of {shots.length}
+          </span>
           <button className="plain" onClick={() => go(at + 1)} aria-label="Next shot" title="Next shot (→)">
             <Next />
           </button>

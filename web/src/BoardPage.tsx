@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { limits } from "../../board/limits.ts";
 import { Desk } from "./Desk.tsx";
-import { Mark, Play } from "./icons.tsx";
+import { Home } from "./Home.tsx";
+import { FirstTime, WallHelp } from "./Help.tsx";
+import { Play, Redo, Undo } from "./icons.tsx";
 import { held } from "./held.ts";
 import { Invite } from "./Invite.tsx";
 import { LiveBoard } from "./live.ts";
@@ -12,6 +14,7 @@ import { Screen } from "./Player.tsx";
 import { Report } from "./Report.tsx";
 import { fill } from "./start.ts";
 import { Wall } from "./Wall.tsx";
+import { forgetWall, rememberWall } from "./walls.ts";
 import { count, length } from "./words.ts";
 
 const address = (name: string) => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live/${name}`;
@@ -62,6 +65,13 @@ function Open({ live, name }: { live: LiveBoard; name: string }) {
     history.replaceState(null, "", location.pathname);
     if (!shots.length) fill(board);
   });
+
+  // So that the front page can bring you back here.
+  const hung = live.loaded && shots.length > 0;
+  useEffect(() => {
+    if (live.status === "removed") forgetWall(name);
+    else if (hung) rememberWall(name, board.title);
+  }, [name, hung, board.title, live.status]);
 
   useEffect(() => {
     document.title = `${board.title || "Untitled film"} · Storyboard`;
@@ -168,9 +178,7 @@ function Open({ live, name }: { live: LiveBoard; name: string }) {
     <div className="on-red">
       <div inert={at >= 0 || watching}>
         <header className="top">
-          <a className="home" href="/" aria-label="Storyboard, front page">
-            <Mark />
-          </a>
+          <Home short />
           <div className="film">
             <h1>
               <Title title={board.title} onSave={(to) => board.retitle(to)} />
@@ -183,7 +191,16 @@ function Open({ live, name }: { live: LiveBoard; name: string }) {
                   : `${count(shots.length, "shot")}, ${length(shots.reduce((n, s) => n + s.seconds, 0))}. All saved`}
             </p>
           </div>
+          <WallHelp me={board.nameOf(board.site)} />
           {people}
+          <div className="tools">
+            <button onClick={() => board.undo()} disabled={!board.canUndo} aria-label="Undo" title="Undo your last change (⌘Z or Ctrl Z)">
+              <Undo />
+            </button>
+            <button onClick={() => board.redo()} disabled={!board.canRedo} aria-label="Redo" title="Redo (⇧⌘Z or Ctrl Shift Z)">
+              <Redo />
+            </button>
+          </div>
           <Invite />
           <button className="main watch" onClick={() => setWatching(true)} disabled={!shots.length}>
             <Play /> Watch
@@ -208,6 +225,7 @@ function Open({ live, name }: { live: LiveBoard; name: string }) {
           </p>
         )}
         {live.full && <p className="strip">This wall is full. You can still move shots and watch the film.</p>}
+        {shots.length > 0 && <FirstTime />}
         <main>
           {!shots.length && (
             <p className="strip">
@@ -227,7 +245,7 @@ function Open({ live, name }: { live: LiveBoard; name: string }) {
           />
         </main>
         <footer className="skirting">
-          <p>Anyone with this link can open the wall and change it. It’s cleared 7 days after the last change.</p>
+          <p>Anyone with this page’s link can open the wall and change it. It’s cleared 7 days after the last change.</p>
           <Report board={name} />
         </footer>
         {deleted && !shots.some((s) => s.id === deleted.shot) && (

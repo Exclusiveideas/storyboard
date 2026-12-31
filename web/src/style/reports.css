@@ -1,5 +1,4 @@
 .skirting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; padding: 0 var(--edge) 28px; color: #fff; font-size: 16px; }
-.wall { padding-bottom: 56px; }
 
 .report { width: min(460px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); padding: 0; border: 0; background: var(--paper); color: var(--ink); box-shadow: 10px 12px 0 rgb(28 23 22 / 0.35); }
 .report::backdrop { background: rgb(80 12 0 / 0.6); }

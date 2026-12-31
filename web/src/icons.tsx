@@ -52,6 +52,15 @@ export const Redo = () => icon(22, <path d="m16 5 4 4-4 4M20 9H10a5.5 5.5 0 0 0 
 /** Two sheets of paper, one seen through the other. */
 export const Sheets = () => icon(22, <path d="M3 4h13v9H3zM8 13v6h13v-9h-5" />);
 
+/** A box on a list, ticked by hand. */
+export const Tick = ({ on }: { on: boolean }) => (
+  <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden {...stroke}>
+    <path d="M4 6h17v16H4z" />
+    {on && <path strokeWidth="3.6" d="m8 13 5 5L24 3" />}
+  </svg>
+);
+export const Help = () => icon(28, <path d="M12 2.500a9.500 9.500 0 1 1 0 19 9.500 9.500 0 0 1 0-19M9.400 9.600a2.700 2.700 0 1 1 3.900 2.400c-.9.5-1.300 1-1.300 1.900M12 17v.1" />);
+
 /** The things in the tray, standing with their tips up. */
 export function Tooling({ tool }: { tool: Tool | "eraser" }) {
   const body = { pencil: "#4a4340", red: "#cc2e12", tone: "#b9b4b1", eraser: "#ffb8c6" }[tool];

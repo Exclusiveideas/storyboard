@@ -9,6 +9,7 @@ import { Message } from "./Message.tsx";
 import { People } from "./People.tsx";
 import { colours, keepName, myName } from "./people.ts";
 import { Screen } from "./Player.tsx";
+import { Report } from "./Report.tsx";
 import { fill } from "./start.ts";
 import { Wall } from "./Wall.tsx";
 import { count, length } from "./words.ts";
@@ -39,10 +40,10 @@ function useLive(name: string) {
 
 export function BoardPage({ name }: { name: string }) {
   const live = useLive(name);
-  return live ? <Open live={live} /> : null;
+  return live ? <Open live={live} name={name} /> : null;
 }
 
-function Open({ live }: { live: LiveBoard }) {
+function Open({ live, name }: { live: LiveBoard; name: string }) {
   useSyncExternalStore(live.listen, () => live.version);
   const [openShot, setOpenShot] = useState<string | null>(null);
   const [watching, setWatching] = useState(false);
@@ -120,6 +121,15 @@ function Open({ live }: { live: LiveBoard }) {
     setBackTo(".watch");
   }, []);
 
+  if (live.status === "removed")
+    return (
+      <Message title="This film was taken down">
+        <p>Someone reported it, and it isn’t something I’ll host here. It can’t be opened again.</p>
+        <a className="main" href="/">
+          Go to the front page
+        </a>
+      </Message>
+    );
   if (live.status === "full")
     return (
       <Message title="No room at the desk">
@@ -146,9 +156,9 @@ function Open({ live }: { live: LiveBoard }) {
       me={{ name: board.nameOf(board.site), colour: myPaper.current, online: live.status === "online" }}
       others={others}
       numberOf={(shot) => shots.findIndex((s) => s.id === shot) + 1}
-      onRename={(name) => {
-        keepName(name);
-        live.rename(name);
+      onRename={(to) => {
+        keepName(to);
+        live.rename(to);
       }}
       onVisit={setOpenShot}
     />
@@ -216,6 +226,10 @@ function Open({ live }: { live: LiveBoard }) {
             }}
           />
         </main>
+        <footer className="skirting">
+          <p>Anyone with this link can open the wall and change it. It’s cleared 7 days after the last change.</p>
+          <Report board={name} />
+        </footer>
         {deleted && !shots.some((s) => s.id === deleted.shot) && (
           <div className="toast" role="status">
             {deleted.number ? `Shot ${deleted.number} is down` : "That shot was taken down"}

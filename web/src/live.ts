@@ -5,7 +5,7 @@ import type { Here, ToBrowser, ToServer } from "../../board/message.ts";
 import type { Held } from "./held.ts";
 import { count } from "./words.ts";
 
-export type Status = "opening" | "online" | "offline" | "full";
+export type Status = "opening" | "online" | "offline" | "full" | "removed";
 
 const newSite = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), (n) => (n % 36).toString(36)).join("");
 
@@ -108,6 +108,15 @@ export class LiveBoard {
       this.socket = null;
       this.people = [];
       this.doing.clear();
+      if (event.code === 4003) {
+        // It was taken down for good, so there's nothing left to save to.
+        this.status = "removed";
+        this.unsent = [];
+        this.loose.clear();
+        this.held?.forget();
+        this.close();
+        return this.tell();
+      }
       this.status = event.code === 4001 ? "full" : "offline";
       this.tell();
       // Wait longer each time, and not all at the same moment.

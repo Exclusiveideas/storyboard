@@ -38,6 +38,11 @@ export class Held {
     for (const c of changes) this.storage.removeItem(this.key(c));
   }
 
+  /** Let go of everything for this board, whichever page made it. */
+  forget() {
+    for (const key of this.keys(this.front)) this.storage.removeItem(key);
+  }
+
   /** Look after a site for as long as this page is open. Says no if another open
    *  page already does. The browser lets go by itself when a page closes or crashes. */
   claim(site: string): Promise<boolean> {

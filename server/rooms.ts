@@ -70,6 +70,13 @@ export class Rooms {
     else this.rooms.delete(name);
   }
 
+  /** Take a board down for good, and tell whoever is there. */
+  remove(name: string) {
+    this.store.remove(name);
+    for (const p of this.rooms.get(name)?.people ?? []) this.leave(name, p, 4003);
+    this.rooms.delete(name);
+  }
+
   here(name: string, person: Person, here: Here) {
     const text = JSON.stringify({ site: person.site, here } satisfies ToBrowser);
     for (const p of this.rooms.get(name)?.people ?? []) if (p !== person) sendText(p, text);

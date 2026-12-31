@@ -54,7 +54,7 @@ Shade is hatching instead of grey, so every drawing still looks like pencil.
 | Folder | What it holds |
 | --- | --- |
 | `board/` | The merging code. The browser and the server run the same files. |
-| `server/` | The live connections and the database file. |
+| `server/` | The live connections, the database file and the reports. |
 | `web/` | The pages, in React. |
 | `test/` | Random edits, limits, closed pages, and crashes. |
 
@@ -85,6 +85,16 @@ Each test ends by comparing every board, and fails if two differ or a change is 
 It runs on [my own deploy platform](https://github.com/Exclusiveideas/deploy-platform).
 Any server that runs the `Dockerfile` and passes WebSockets on will do. Boards are kept
 in the folder named by `STORAGE_DIR`.
+
+### When someone reports a film
+
+Every wall has a "Report this film" link. To see the reports, set `REPORTS_KEY` to a
+password of at least 12 letters or numbers, open `/reports` and type it there. You can look at the
+film without joining it, then leave it up or delete it for good. A deleted film's link
+never works again. Reported films stay until you decide, for up to 30 days.
+
+A [GitHub action](.github/workflows/reports.yml) asks my site every hour whether a report is
+waiting, and opens an issue if so.
 
 Two versions can have the database open at once, so an update doesn't stop anyone's work.
 Changes to its tables must still make sense to the version before.

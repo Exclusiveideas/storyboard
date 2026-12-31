@@ -86,3 +86,15 @@ test("guessing the key stops working, and without a key there is no way in", asy
     done();
   }
 });
+
+test("anyone can ask how long the boards they know have left", async () => {
+  const { store, post } = await begin();
+  const left = (await (await post("/api/films", [name, "bbbbbbbbbbbb"])).json()) as Record<string, number>;
+  expect(Object.keys(left)).toEqual([name]);
+  expect(left[name]).toBeGreaterThan(6.9 * 86_400_000);
+  expect(left[name]).toBeLessThanOrEqual(7 * 86_400_000);
+  store.remove(name);
+  expect(await (await post("/api/films", [name])).json()).toEqual({});
+  for (const bad of [null, {}, ["x"], Array(51).fill(name)]) expect((await post("/api/films", bad)).status).toBe(400);
+  expect((await post("/api/films", [name], { origin: "https://example.com" })).status).toBe(403);
+});

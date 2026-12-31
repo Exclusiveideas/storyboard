@@ -84,6 +84,8 @@ export const WallHelp = ({ me }: { me: string }) => (
       <dd>You’re {me} here. Press your icon to change that.</dd>
       <dt>Take something back</dt>
       <dd>Undo only takes back your own changes, never anyone else’s.</dd>
+      <dt>Find this film again</dt>
+      <dd>It’s in Your films, in this browser. On another device, open its link.</dd>
       <dt>Lose the internet</dt>
       <dd>Keep working. It’s all put together when you’re back.</dd>
     </dl>

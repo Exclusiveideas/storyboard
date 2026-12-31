@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { limits } from "../../board/limits.ts";
 import { Desk } from "./Desk.tsx";
-import { Home } from "./Home.tsx";
+import { GoBack } from "./Home.tsx";
 import { FirstTime, WallHelp } from "./Help.tsx";
 import { Play, Redo, Undo } from "./icons.tsx";
 import { held } from "./held.ts";
@@ -14,13 +14,14 @@ import { Screen } from "./Player.tsx";
 import { Report } from "./Report.tsx";
 import { fill } from "./start.ts";
 import { Wall } from "./Wall.tsx";
-import { forgetWall, rememberWall } from "./walls.ts";
+import { forgetWall, picture, rememberWall, walls } from "./walls.ts";
 import { count, length } from "./words.ts";
 
 const address = (name: string) => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live/${name}`;
 
 function useLive(name: string) {
   const [live, setLive] = useState<LiveBoard | null>(null);
+  const [visit, setVisit] = useState(0);
   useEffect(() => {
     const opened = new LiveBoard(address(name), myName(), held(name));
     setLive(opened);
@@ -28,16 +29,24 @@ function useLive(name: string) {
     const leave = (e: BeforeUnloadEvent) => {
       if (opened.atRisk) e.preventDefault();
     };
+    // The browser may keep this page after you leave, in case you come back. Hang up,
+    // or the others would go on seeing you, and open the board again when you return.
+    const hangUp = () => opened.close();
+    const back = (e: PageTransitionEvent) => e.persisted && setVisit((n) => n + 1);
+    addEventListener("pagehide", hangUp);
+    addEventListener("pageshow", back);
     addEventListener("online", opened.hurry);
     document.addEventListener("visibilitychange", opened.hurry);
     addEventListener("beforeunload", leave);
     return () => {
+      removeEventListener("pagehide", hangUp);
+      removeEventListener("pageshow", back);
       removeEventListener("online", opened.hurry);
       document.removeEventListener("visibilitychange", opened.hurry);
       removeEventListener("beforeunload", leave);
       opened.close();
     };
-  }, [name]);
+  }, [name, visit]);
   return live;
 }
 
@@ -66,12 +75,28 @@ function Open({ live, name }: { live: LiveBoard; name: string }) {
     if (!shots.length) fill(board);
   });
 
-  // So that the front page can bring you back here.
-  const hung = live.loaded && shots.length > 0;
+  // So that you can find this film again. There's no list to go back to with only one.
+  const [hasMore] = useState(() => walls().some((w) => w.name !== name));
   useEffect(() => {
     if (live.status === "removed") forgetWall(name);
-    else if (hung) rememberWall(name, board.title);
-  }, [name, hung, board.title, live.status]);
+  }, [name, live.status]);
+  useEffect(() => {
+    if (!live.loaded || !shots.length) return;
+    const note = () =>
+      rememberWall({
+        name,
+        title: board.title,
+        shots: shots.length,
+        seconds: shots.reduce((n, s) => n + s.seconds, 0),
+        picture: picture(shots.find((s) => s.lines.length)?.lines ?? []),
+      });
+    const soon = setTimeout(note, 600); // not on every line someone draws
+    addEventListener("pagehide", note);
+    return () => {
+      clearTimeout(soon);
+      removeEventListener("pagehide", note);
+    };
+  }, [name, live, live.version]);
 
   useEffect(() => {
     document.title = `${board.title || "Untitled film"} · Storyboard`;
@@ -178,7 +203,7 @@ function Open({ live, name }: { live: LiveBoard; name: string }) {
     <div className="on-red">
       <div inert={at >= 0 || watching}>
         <header className="top">
-          <Home short />
+          {hasMore ? <GoBack to="/films">Films</GoBack> : <GoBack to="/">Home</GoBack>}
           <div className="film">
             <h1>
               <Title title={board.title} onSave={(to) => board.retitle(to)} />

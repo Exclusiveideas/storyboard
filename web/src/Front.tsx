@@ -8,6 +8,7 @@ import { Home } from "./Home.tsx";
 import { Pause, Play } from "./icons.tsx";
 import { Picture, useClock } from "./Player.tsx";
 import { hang, start } from "./start.ts";
+import { walls } from "./walls.ts";
 import { TryDesk, TryWall, type Tried } from "./Try.tsx";
 
 /** The sample film on a wall of your own. It lives in this page only. */
@@ -20,7 +21,7 @@ function begin() {
 
 const facts = [
   ["Who can see my film?", "Anyone you give its link to, and they can change it too. Nobody can find it without the link."],
-  ["Do I need an account?", "No, and neither does your crew. You each get a job as a name, such as Best boy, and you can change it."],
+  ["Do I need an account?", "No, and neither does your crew. You each get a job as a name, such as Best boy, and you can change it. This browser remembers your films. On another device, open the link."],
   ["How do I bring people in?", `Press Invite on your wall and send them the link, or let them scan the code. Up to ${limits.people} people can work at once.`],
   ["Does it work on a phone?", "Yes. Draw with your finger, and turn the phone sideways for a bigger sheet."],
   ["How long is it kept?", "Until 7 days after the last change. Then the wall is cleared for good, so this isn’t the place for your only copy."],
@@ -32,6 +33,7 @@ export function Front() {
   const [, again] = useReducer((n: number) => n + 1, 0);
   const [tried, setTried] = useState<Tried[]>([]);
   const [open, setOpen] = useState(() => board.list().at(-1)!.id);
+  const [hasFilms] = useState(() => walls().length > 0);
   const desk = useRef<HTMLElement>(null);
   const shots = board.list();
 
@@ -57,6 +59,7 @@ export function Front() {
           <nav>
             <a href="#try">Try it</a>
             <a href="#facts">Good to know</a>
+            {hasFilms && <a href="/films">Your films</a>}
           </nav>
         </header>
         <main>

@@ -36,6 +36,7 @@ export class Store {
       board: this.db.prepare("SELECT n, board, body FROM changes WHERE board = ? AND n > ? ORDER BY n"),
       last: this.db.prepare("SELECT coalesce(max(n), 0) AS n FROM changes"),
       has: this.db.prepare("SELECT 1 FROM changes WHERE board = ? LIMIT 1"),
+      changed: this.db.prepare("SELECT at FROM changes WHERE board = ? ORDER BY n DESC LIMIT 1"),
       boards: this.db.prepare("SELECT count(DISTINCT board) AS n FROM changes"),
       quiet: this.db.prepare("SELECT board FROM changes GROUP BY board HAVING max(at) < ?"),
       drop: this.db.prepare("DELETE FROM changes WHERE board = ?"),
@@ -78,6 +79,10 @@ export class Store {
   }
   has(board: string) {
     return this.sql.has.get(board) !== undefined;
+  }
+  /** When a board last changed, or null if it isn't here. */
+  changed(board: string) {
+    return (this.sql.changed.get(board) as { at: number } | undefined)?.at ?? null;
   }
   countBoards() {
     return (this.sql.boards.get() as { n: number }).n;

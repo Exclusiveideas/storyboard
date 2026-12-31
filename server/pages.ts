@@ -34,7 +34,7 @@ export function pages(folder: string): RequestListener {
   return (req, res) => {
     const path = (req.url ?? "/").split("?")[0]!;
     if (path === "/healthz") return void res.end("ok");
-    const page = path === "/" || path === "/reports" || /^\/b\/[a-z0-9]{12,24}$/.test(path);
+    const page = path === "/" || path === "/films" || path === "/reports" || /^\/b\/[a-z0-9]{12,24}$/.test(path);
     if (req.method !== "GET" && req.method !== "HEAD") return void res.writeHead(405, safe).end();
     // The page itself says that there's nothing at a wrong address.
     const found = page || files.has(path);

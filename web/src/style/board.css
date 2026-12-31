@@ -82,10 +82,11 @@ textarea::placeholder { color: var(--quiet); opacity: 1; }
 .message p { max-width: 46ch; font-size: 19px; }
 
 @media (max-width: 640px) {
-  .film { flex-basis: calc(100% - 114px); }
+  .film { flex-basis: calc(100% - 156px); }
   .film input { font-size: 21px; }
   .top:has(.film) { row-gap: 6px; column-gap: 8px; }
   .people { flex: 0 0 auto; }
+  .top nav:has(:nth-child(3)) :nth-child(2) { display: none; }
   .people:has(> :nth-child(2)) { flex-basis: 100%; }
   .tools { margin-inline-end: auto; }
   .top:has(.film) .plain, .top:has(.film) .main { padding-inline: 13px; }

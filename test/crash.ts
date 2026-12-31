@@ -1,6 +1,7 @@
 // Twenty people on four boards edit at random with the real server and the real
 // browser code, while things go wrong. In the end every board must be the same
-// for everyone, and hold every change anyone made.
+// for everyone, and hold every change anyone made. People also close the page in the
+// middle of it all, saved or not, and open it again.
 //
 //   node test/crash.ts kill     the server is killed without warning, again and again
 //   node test/crash.ts update   a new version takes over while the old one still runs
@@ -10,6 +11,7 @@ import { createServer, connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LiveBoard } from "../web/src/live.ts";
+import { Device } from "./device.ts";
 import { doSomething, look } from "./random.ts";
 
 const mode = process.argv[2] === "update" ? "update" : "kill";
@@ -43,17 +45,31 @@ await wait(1000);
 
 const boards = Array.from({ length: 4 }, (_, i) => `testboard00000${i}`);
 const url = (board: string) => `ws://127.0.0.1:${base}/live/${board}`;
-const people = Array.from({ length: 20 }, (_, i) => ({ on: boards[i % 4]!, live: new LiveBoard(url(boards[i % 4]!), `Person ${i}`) }));
 let changes = 0;
-for (const { live } of people) {
+let closed = 0;
+let closedUnsaved = 0;
+function visit(on: string, device: Device, i: number) {
+  const live = new LiveBoard(url(on), `Person ${i}`, device.open(on));
   const pass = live.board.onChange;
   live.board.onChange = (c) => { changes++; pass(c); };
+  return live;
 }
+const people = Array.from({ length: 20 }, (_, i) => {
+  const on = boards[i % 4]!;
+  const device = new Device();
+  return { on, device, live: visit(on, device, i) };
+});
 
 const end = Date.now() + seconds * 1000;
-const work = people.map(async ({ live }) => {
+const work = people.map(async (person, i) => {
   while (Date.now() < end) {
-    if (live.loaded) doSomething(live.board, roll);
+    if (person.live.loaded) doSomething(person.live.board, roll);
+    if (!roll(40)) {
+      closed++;
+      if (person.live.waiting) closedUnsaved++;
+      person.live.close();
+      person.live = visit(person.on, person.device, i);
+    }
     await wait(roll(200));
   }
 });
@@ -81,10 +97,10 @@ if (mode === "kill") {
   for (const socket of [...open].slice(0, 10)) socket.destroy();
   await wait(1500);
   // Two people on the same board, with a version each, must still see each other.
-  const [a, b] = [people[0]!.live, people.filter((p) => p.on === boards[0])[4]!.live];
-  a.board.retitle("Hello from the other version");
+  const [a, b] = [people[0]!, people.filter((p) => p.on === boards[0])[4]!];
+  a.live.board.retitle("Hello from the other version");
   const asked = Date.now();
-  while (b.board.title !== a.board.title && Date.now() - asked < 5000) await wait(2);
+  while (b.live.board.title !== "Hello from the other version" && Date.now() - asked < 5000) await wait(2);
   console.log(`people on different versions saw each other after ${Date.now() - asked} ms`);
   await wait((seconds * 1000) / 4);
   server.kill("SIGTERM");
@@ -92,7 +108,7 @@ if (mode === "kill") {
 }
 
 await Promise.all(work);
-for (let i = 0; i < 100 && people.some((p) => p.live.waiting || p.live.status !== "online"); i++) await wait(100);
+for (let i = 0; i < 100 && people.some((p) => p.live.waiting || p.device.kept.size || p.live.status !== "online"); i++) await wait(100);
 await wait(500);
 
 let wrong = 0;
@@ -106,9 +122,9 @@ for (const name of boards) {
   kept += late.board.missing().length - 1; // without the latecomer's own name
   late.close();
 }
-const unsaved = people.reduce((n, p) => n + p.live.waiting, 0);
-const refused = people.filter((p) => p.live.notice).map((p) => p.live.notice);
-console.log({ mode, changes, kept, kills, cuts, wrong, unsaved, refused });
+const unsaved = people.reduce((n, p) => n + p.live.waiting + p.device.kept.size, 0);
+const refused = people.filter((p) => /n’t|n't/.test(p.live.notice ?? "")).map((p) => p.live.notice);
+console.log({ mode, changes, kept, kills, cuts, closed, closedUnsaved, wrong, unsaved, refused });
 server.kill();
 rmSync(folder, { recursive: true });
 process.exit(wrong || unsaved || refused.length || kept !== changes ? 1 : 0);

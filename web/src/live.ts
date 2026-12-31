@@ -2,13 +2,16 @@ import { Board } from "../../board/board.ts";
 import type { Change } from "../../board/change.ts";
 import { limits } from "../../board/limits.ts";
 import type { Here, ToBrowser, ToServer } from "../../board/message.ts";
+import type { Held } from "./held.ts";
+import { count } from "./words.ts";
 
 export type Status = "opening" | "online" | "offline" | "full";
 
 const newSite = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), (n) => (n % 36).toString(36)).join("");
 
 /** A board that keeps itself in step with the server. Changes show at once, and
- *  each one is held here until the server says it's on disk. */
+ *  each one is held here, and in the browser's own storage if there is any, until
+ *  the server says it's on disk. */
 export class LiveBoard {
   board!: Board;
   status: Status = "opening";
@@ -21,7 +24,12 @@ export class LiveBoard {
 
   private url: string;
   private name: string;
+  private held: Held | null;
   private unsent: Change[] = [];
+  /** Unsent changes that the browser couldn't keep, so they go when the page does. */
+  private loose = new Set<Change>();
+  /** Unsent changes from an earlier visit. */
+  private returned = new Set<Change>();
   private upTo = 0;
   private bytes = 0;
   private socket: WebSocket | null = null;
@@ -33,7 +41,8 @@ export class LiveBoard {
   version = 0;
 
   /** `url` is the board's address without the site, such as wss://host/live/abc. */
-  constructor(url: string, name: string) {
+  constructor(url: string, name: string, held: Held | null = null) {
+    this.held = held;
     this.url = url;
     this.name = name;
     this.restart();
@@ -42,6 +51,11 @@ export class LiveBoard {
 
   get waiting() {
     return this.unsent.length;
+  }
+
+  /** Closing the page now would lose something. */
+  get atRisk() {
+    return this.loose.size > 0;
   }
 
   /** There's no room for more. The server takes a little extra, for people who
@@ -66,11 +80,15 @@ export class LiveBoard {
 
   private restart() {
     this.board = new Board(newSite());
+    void this.held?.claim(this.board.site);
     this.unsent = [];
+    this.loose.clear();
+    this.returned.clear();
     this.upTo = 0;
     this.bytes = 0;
     this.board.onChange = (change) => {
       this.unsent.push(change);
+      if (!this.held?.add(change)) this.loose.add(change);
       this.bytes += JSON.stringify(change).length;
       this.send({ changes: [change] });
       this.tell();
@@ -110,6 +128,7 @@ export class LiveBoard {
     clearTimeout(this.timer);
     this.socket?.close();
     this.socket = null;
+    this.held?.close();
   }
 
   private send(message: ToServer) {
@@ -133,9 +152,10 @@ export class LiveBoard {
       this.upTo = message.upTo;
       if (message.ready) this.ready();
     } else if ("saved" in message) {
-      this.unsent = this.unsent.filter((c) => c.count > (message.saved[c.site] ?? 0));
+      this.settle(this.unsent.filter((c) => c.count <= (message.saved[c.site] ?? 0)));
     } else if ("refused" in message) {
       const lost = this.unsent.length;
+      this.held?.drop(this.unsent); // or the next visit would be refused too
       this.notice = `${message.refused} ${lost === 1 ? "Your last change wasn't" : `Your last ${lost} changes weren't`} saved.`;
       const socket = this.socket;
       this.socket = null;
@@ -159,10 +179,17 @@ export class LiveBoard {
     this.loaded = true;
     this.tries = 0;
     // The server may already have some of these. It ignores the ones it knows.
-    // In parts, because a long time offline can add up to more than one message holds.
+    this.sendAll(this.unsent);
+    this.send({ here: this.mine });
+    if (!this.board.hasName(this.board.site)) this.board.name(this.name);
+    void this.pickUp();
+  }
+
+  /** In parts, because a long time offline can add up to more than one message holds. */
+  private sendAll(changes: Change[]) {
     let part: Change[] = [];
     let length = 0;
-    for (const change of this.unsent) {
+    for (const change of changes) {
       part.push(change);
       length += JSON.stringify(change).length;
       if (length < 200_000) continue;
@@ -171,8 +198,49 @@ export class LiveBoard {
       length = 0;
     }
     if (part.length) this.send({ changes: part });
-    this.send({ here: this.mine });
-    if (!this.board.hasName(this.board.site)) this.board.name(this.name);
+  }
+
+  /** These are on the server's disk, so nobody has to hold on to them. */
+  private settle(saved: Change[]) {
+    const done = new Set(saved);
+    this.unsent = this.unsent.filter((c) => !done.has(c));
+    this.held?.drop(saved);
+    for (const c of saved) this.loose.delete(c);
+    if (this.returned.size && !this.unsent.some((c) => this.returned.has(c))) {
+      const n = this.returned.size;
+      this.notice = `${count(n, "change")} from your last visit ${n === 1 ? "is" : "are"} saved now.`;
+      this.returned.clear();
+    }
+  }
+
+  /** Send what an earlier page couldn't. The changes keep the name of the site that
+   *  made them, so it does no harm if the server got some of them after all. */
+  private async pickUp() {
+    const { held, board } = this;
+    const left = (await held?.leftBehind()) ?? [];
+    if (!left.length || this.closed || this.board !== board) return;
+    const known = left.filter((c) => board.knows(c));
+    held!.drop(known);
+    const fits: Change[] = [];
+    const lost: Change[] = [];
+    for (const change of left) {
+      if (known.includes(change)) continue;
+      // What it builds on can be gone, because quiet boards are cleared.
+      if (!board.ready(change)) lost.push(change);
+      else {
+        board.apply(change);
+        this.bytes += JSON.stringify(change).length;
+        fits.push(change);
+        this.returned.add(change);
+      }
+    }
+    if (lost.length) {
+      held!.drop(lost);
+      this.notice = `${count(lost.length, "change")} from your last visit couldn’t be saved, because the film has been cleared since.`;
+    }
+    this.unsent.push(...fits);
+    this.sendAll(fits);
+    this.tell();
   }
 
   rename(name: string) {

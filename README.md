@@ -17,6 +17,9 @@ arrived in.
    the others.
 3. After a lost connection, the browser asks for what it missed and sends what it
    still holds. The server ignores changes it already has.
+4. Closing the page is safe too. The browser keeps unsaved changes for 30 days, and
+   sends them the next time that board is opened there. If the board has been cleared
+   by then, it says so.
 
 I wrote the merging code myself, in [board/](board), to understand it. In a product I
 would start with a library such as [Yjs](https://yjs.dev).
@@ -53,7 +56,7 @@ Shade is hatching instead of grey, so every drawing still looks like pencil.
 | `board/` | The merging code. The browser and the server run the same files. |
 | `server/` | The live connections and the database file. |
 | `web/` | The pages, in React. |
-| `test/` | Random edits, limits, and crashes. |
+| `test/` | Random edits, limits, closed pages, and crashes. |
 
 ## Run it
 
@@ -74,6 +77,7 @@ npm run crash kill     # 20 people edit while the server is killed again and aga
 npm run crash update   # 20 people edit while a new version replaces the old one
 ```
 
+In the crash tests people also close their page with unsaved work, and open it again.
 Each test ends by comparing every board, and fails if two differ or a change is missing.
 
 ## Put it online

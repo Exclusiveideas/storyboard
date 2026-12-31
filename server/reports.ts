@@ -1,10 +1,11 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { keptDays } from "../board/limits.ts";
 import { isBoardName, isReport } from "../board/report.ts";
 import type { Rooms } from "./rooms.ts";
 import type { Store } from "./store.ts";
 
-const most = { reportsPerHour: 5, wrongKeysPerHour: 10, forOneBoard: 20, waiting: 1000, bytes: 8000 };
+const most = { reportsPerHour: 5, wrongKeysPerHour: 10, forOneBoard: 20, waiting: 1000, bytes: 8000, films: 50 };
 
 const hash = (text: string) => createHash("sha256").update(text).digest();
 
@@ -61,6 +62,7 @@ export class Reports {
     // Another site mustn't send reports from its visitors' browsers.
     if (post && req.headers.origin?.replace(/^https?:\/\//, "") !== req.headers.host) return say(403);
     if (path === "/api/report" && post) return this.take(req, say);
+    if (path === "/api/films" && post) return this.films(req, say);
 
     if (!path.startsWith("/api/reports")) return say(404);
     if (!this.key) return say(503);
@@ -79,6 +81,19 @@ export class Reports {
     else if (act === "keep") this.store.dropReports(board);
     else return say(400);
     say(204);
+  }
+
+  /** Which of these boards are still here, and how long each has left. You have to
+   *  know a board's name to ask about it. */
+  private async films(req: IncomingMessage, say: (status: number, body?: unknown) => void) {
+    const names = await read(req);
+    if (!Array.isArray(names) || names.length > most.films || !names.every(isBoardName)) return say(400);
+    const left: Record<string, number> = {};
+    for (const name of names) {
+      const at = this.store.changed(name);
+      if (at !== null) left[name] = Math.max(0, at + keptDays * 86_400_000 - Date.now());
+    }
+    say(200, left);
   }
 
   private async take(req: IncomingMessage, say: (status: number) => void) {

@@ -8,6 +8,9 @@ export const limits = {
   bytes: 3_200_000, // of changes, as they are saved
 };
 
+/** A board that nobody has changed for this many days is deleted. */
+export const keptDays = 7;
+
 export const serverLimits = {
   shots: 200,
   caption: 2400,

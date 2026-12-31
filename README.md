@@ -53,8 +53,9 @@ The front page teaches the tool by letting you use it. Its wall, desk and screen
 real ones, sharing one sample film, so a shot you move on the wall moves in the film too.
 Every wall has the same help behind the "?" button.
 
-There are no accounts, so the browser remembers the last four walls you had open, for 7
-days, and the front page links back to them. "Forget these" clears the list.
+There are no accounts, so the browser keeps a list of the films it has opened, with a
+small picture of each, at `/films`. The page asks the server how long each one has left,
+and takes the ones that are gone off the list.
 
 ## The code
 

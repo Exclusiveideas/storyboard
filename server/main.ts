@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import { join } from "node:path";
 import { WebSocketServer } from "ws";
 import { isChange, isHere, isSite } from "../board/check.ts";
+import { keptDays } from "../board/limits.ts";
 import type { ToServer } from "../board/message.ts";
 import { pages } from "./pages.ts";
 import { Reports } from "./reports.ts";
@@ -11,7 +12,6 @@ import { Store } from "./store.ts";
 
 const env = process.env;
 const folder = env.DATA ?? env.STORAGE_DIR ?? "data";
-const days = 7; // boards nobody has changed for this long are deleted
 const reportDays = 30; // a reported board stays until I have looked at it, or this long
 const most = { boards: 2000, newPerHour: 30, perVisitor: 24, messagesPerSecond: 80 };
 
@@ -120,7 +120,7 @@ const tidy = () => {
   reports.forget();
   store.dropOldReports(Date.now() - reportDays * 86_400_000);
   const reported = store.reports().map((r) => r.board);
-  const gone = store.dropQuiet(Date.now() - days * 86_400_000, new Set([...rooms.open, ...reported]));
+  const gone = store.dropQuiet(Date.now() - keptDays * 86_400_000, new Set([...rooms.open, ...reported]));
   if (gone) log("deleted quiet boards", { gone });
 };
 tidy();

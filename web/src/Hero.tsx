@@ -5,7 +5,7 @@ import type { Drawn } from "./ink.ts";
 import { Paper } from "./Paper.tsx";
 import { useClock } from "./Player.tsx";
 import { start } from "./start.ts";
-import { forgetWalls, walls } from "./walls.ts";
+import { useFilms } from "./walls.ts";
 
 const scene = film[0]!;
 const speed = 1500; // how far the pencil travels in a second
@@ -82,7 +82,7 @@ export function Hero() {
           {mine ? "Carry on with this shot" : "Start a storyboard"}
         </button>
         <small>Free, with nothing to sign up for.</small>
-        <GoBack />
+        <CarryOn />
       </div>
       <div>
         <div className="card">
@@ -106,30 +106,21 @@ export function Hero() {
   );
 }
 
-/** The walls you had open lately, since there's no account to find them in. */
-function GoBack() {
-  const [kept, setKept] = useState(walls);
-  if (!kept.length) return null;
+/** The films you had open last, since there's no account to find them in. */
+function CarryOn() {
+  const { films } = useFilms();
+  if (!films.length) return null;
   return (
     <div className="back">
-      <h2>Go back to</h2>
+      <h2>Carry on with</h2>
       <ul>
-        {kept.map((w) => (
-          <li key={w.name}>
-            <a href={`/b/${w.name}`}>{w.title || "Untitled film"}</a>
+        {films.slice(0, 3).map((f) => (
+          <li key={f.name}>
+            <a href={`/b/${f.name}`}>{f.title || "Untitled film"}</a>
           </li>
         ))}
       </ul>
-      <button
-        className="link"
-        title="Take these links off this browser. The films stay where they are"
-        onClick={() => {
-          forgetWalls();
-          setKept([]);
-        }}
-      >
-        Forget these
-      </button>
+      <a href="/films">All your films</a>
     </div>
   );
 }

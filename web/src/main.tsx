@@ -7,9 +7,11 @@ import "./style/board.css";
 import "./style/desk.css";
 import "./style/screen.css";
 import "./style/front.css";
+import "./style/films.css";
 import "./style/reports.css";
 import { createRoot } from "react-dom/client";
 import { BoardPage } from "./BoardPage.tsx";
+import { Films } from "./Films.tsx";
 import { Front } from "./Front.tsx";
 import { Message } from "./Message.tsx";
 import { Reports } from "./Reports.tsx";
@@ -19,6 +21,8 @@ const page = board ? (
   <BoardPage name={board} />
 ) : location.pathname === "/" ? (
   <Front />
+) : location.pathname === "/films" ? (
+  <Films />
 ) : location.pathname === "/reports" ? (
   <Reports />
 ) : (

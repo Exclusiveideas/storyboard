@@ -5,6 +5,7 @@ import type { Drawn } from "./ink.ts";
 import { Paper } from "./Paper.tsx";
 import { useClock } from "./Player.tsx";
 import { start } from "./start.ts";
+import { forgetWalls, walls } from "./walls.ts";
 
 const scene = film[0]!;
 const speed = 1500; // how far the pencil travels in a second
@@ -74,13 +75,14 @@ export function Hero() {
       <div>
         <h1>Draw a film together</h1>
         <p>
-          Pin up the shots, sketch them, and write what happens. Everyone you invite works on the same wall at the same
-          moment.
+          A storyboard is a film in pencil, shot by shot, before anyone picks up a camera. Sketch yours here, with your
+          whole crew on the same wall at the same moment.
         </p>
         <button className="main big" onClick={begin}>
           {mine ? "Carry on with this shot" : "Start a storyboard"}
         </button>
         <small>Free, with nothing to sign up for.</small>
+        <GoBack />
       </div>
       <div>
         <div className="card">
@@ -101,5 +103,33 @@ export function Hero() {
         <small className="aside">This paper is real. Draw on it.</small>
       </div>
     </section>
+  );
+}
+
+/** The walls you had open lately, since there's no account to find them in. */
+function GoBack() {
+  const [kept, setKept] = useState(walls);
+  if (!kept.length) return null;
+  return (
+    <div className="back">
+      <h2>Go back to</h2>
+      <ul>
+        {kept.map((w) => (
+          <li key={w.name}>
+            <a href={`/b/${w.name}`}>{w.title || "Untitled film"}</a>
+          </li>
+        ))}
+      </ul>
+      <button
+        className="link"
+        title="Take these links off this browser. The films stay where they are"
+        onClick={() => {
+          forgetWalls();
+          setKept([]);
+        }}
+      >
+        Forget these
+      </button>
+    </div>
   );
 }

@@ -12,6 +12,7 @@
 .reel li button::before, .reel li i { content: ""; position: absolute; left: 0; top: 18px; height: 8px; width: 100%; background: #4a4340; }
 .reel li i { width: var(--done, 0%); background: var(--wall); }
 .reel li button:hover::before { background: #7b716d; }
+.nth { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .the-end { display: grid; place-content: center; justify-items: center; gap: 24px; text-align: center; }
 .the-end h2 { font-size: clamp(80px, 20vw, 240px); line-height: 0.85; }
 .the-end p { font: 22px/1.4 var(--script); }

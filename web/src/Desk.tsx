@@ -3,18 +3,13 @@ import type { Shot } from "../../board/board.ts";
 import type { Tool } from "../../board/change.ts";
 import { Caption } from "./Caption.tsx";
 import { Frame } from "./Frame.tsx";
-import { Back, Next, Redo, Sheets, Tooling, Undo } from "./icons.tsx";
+import { DeskHelp } from "./Help.tsx";
+import { Back } from "./icons.tsx";
 import type { LiveBoard } from "./live.ts";
 import { Paper } from "./Paper.tsx";
 import type { Other } from "./People.tsx";
+import { tools, Tray } from "./Tray.tsx";
 import { ask } from "./words.ts";
-
-const tray = [
-  { tool: "pencil", name: "Pencil", key: "p" },
-  { tool: "red", name: "Red", key: "r" },
-  { tool: "tone", name: "Shade", key: "s" },
-  { tool: "eraser", name: "Eraser", key: "e" },
-] as const;
 
 type Props = {
   live: LiveBoard;
@@ -45,7 +40,7 @@ export function Desk({ live, shots, at, others, people, onTurn, onClose }: Props
       if (e.key === "Escape") return typing ? (e.target as HTMLElement).blur() : onClose();
       if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
       const key = e.key.toLowerCase();
-      const found = tray.find((t) => t.key === key);
+      const found = tools.find((t) => t.key === key);
       if (found) setTool(found.tool);
       if (key === "t") setThrough((on) => !on);
       if (e.key === "ArrowLeft") onTurn(-1);
@@ -62,6 +57,8 @@ export function Desk({ live, shots, at, others, people, onTurn, onClose }: Props
           <Back /> Wall
         </button>
         <h2>Shot {number}</h2>
+        {live.status !== "online" && <p role="status">Offline. Keep drawing.</p>}
+        <DeskHelp />
         {people}
       </div>
       <div className="bench">
@@ -81,6 +78,7 @@ export function Desk({ live, shots, at, others, people, onTurn, onClose }: Props
                 <Frame lines={before.lines} label={`Shot ${number - 1}, showing through`} />
               </div>
             )}
+            {!shot.lines.length && <p className="blank">Draw here</p>}
           </Paper>
           <div className="caption">
             <Caption
@@ -97,52 +95,17 @@ export function Desk({ live, shots, at, others, people, onTurn, onClose }: Props
         </div>
         <p className="turn">Turn your phone sideways for a bigger sheet.</p>
       </div>
-      <div className="tray">
-        <div className="side">
-          <button onClick={() => board.undo()} disabled={!board.canUndo} aria-label="Undo" title="Undo your last change (⌘Z or Ctrl Z)">
-            <Undo />
-          </button>
-          <button onClick={() => board.redo()} disabled={!board.canRedo} aria-label="Redo" title="Redo (⇧⌘Z or Ctrl Shift Z)">
-            <Redo />
-          </button>
-          <button
-            aria-pressed={through && !!before}
-            disabled={!before}
-            onClick={() => setThrough(!through)}
-            title={before ? "See the shot before through the paper (T)" : "The first shot has nothing under it"}
-          >
-            <Sheets /> Trace
-          </button>
-        </div>
-        <div className="pots" role="toolbar" aria-label="Drawing tools">
-          {tray.map((t) => (
-            <button
-              key={t.tool}
-              className="pot"
-              aria-pressed={tool === t.tool}
-              title={`${t.name} (${t.key.toUpperCase()})`}
-              onClick={() => setTool(t.tool)}
-            >
-              <Tooling tool={t.tool} />
-              <span>{t.name}</span>
-            </button>
-          ))}
-        </div>
-        <div className="side right">
-          <button onClick={() => onTurn(-1)} disabled={!before} aria-label="Shot before" title="Shot before (←)">
-            <Back />
-          </button>
-          {at === shots.length - 1 && live.roomForShots ? (
-            <button onClick={() => onTurn(1)} title="Add a shot after this one (→)">
-              New shot <Next />
-            </button>
-          ) : (
-            <button onClick={() => onTurn(1)} disabled={at === shots.length - 1} aria-label="Next shot" title="Next shot (→)">
-              <Next />
-            </button>
-          )}
-        </div>
-      </div>
+      <Tray
+        board={board}
+        shots={shots}
+        at={at}
+        room={live.roomForShots}
+        tool={tool}
+        through={through}
+        onTool={setTool}
+        onThrough={setThrough}
+        onTurn={onTurn}
+      />
     </section>
   );
 }

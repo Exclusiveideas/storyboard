@@ -49,6 +49,13 @@ People's words are in Courier, because scripts are typed in it. The tool speaks 
 Sans. Each person gets a colour from the papers that film crews print script revisions on.
 Shade is hatching instead of grey, so every drawing still looks like pencil.
 
+The front page teaches the tool by letting you use it. Its wall, desk and screen are the
+real ones, sharing one sample film, so a shot you move on the wall moves in the film too.
+Every wall has the same help behind the "?" button.
+
+There are no accounts, so the browser remembers the last four walls you had open, for 7
+days, and the front page links back to them. "Forget these" clears the list.
+
 ## The code
 
 | Folder | What it holds |

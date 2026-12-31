@@ -4,26 +4,53 @@ import type { Tool } from "../../board/change.ts";
 export const wide = 1600;
 export const high = 900;
 
-type Drawn = { tool: Tool; points: number[] };
+export type Drawn = { tool: Tool; points: number[] };
 
 const looks: Record<Tool, { colour: string; width: number }> = {
   pencil: { colour: "#1c1716", width: 6 },
   red: { colour: "rgb(216 54 26 / 0.85)", width: 7 },
-  tone: { colour: "rgb(28 23 22 / 0.2)", width: 80 },
+  tone: { colour: "", width: 80 },
 };
+
+/** Shade is hatching, as a pencil makes it: slanted lines wherever you rub. */
+let hatch: CanvasPattern | null = null;
+function hatching(ctx: CanvasRenderingContext2D) {
+  if (hatch) return hatch;
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = 64;
+  const t = tile.getContext("2d")!;
+  t.strokeStyle = "rgb(28 23 22 / 0.5)";
+  t.lineWidth = 9;
+  for (const x of [-64, 0, 64]) {
+    t.moveTo(x - 8, 72);
+    t.lineTo(x + 72, -8);
+  }
+  t.stroke();
+  hatch = ctx.createPattern(tile, "repeat")!;
+  hatch.setTransform(new DOMMatrix().scale(20 / 64));
+  return hatch;
+}
 
 function stroke(ctx: CanvasRenderingContext2D, { tool, points: p }: Drawn) {
   const { colour, width } = looks[tool];
-  ctx.strokeStyle = colour;
+  ctx.strokeStyle = tool === "tone" ? hatching(ctx) : colour;
   ctx.lineWidth = width;
   ctx.lineCap = ctx.lineJoin = "round";
   ctx.beginPath();
   ctx.moveTo(p[0]!, p[1]!);
   if (p.length === 2) ctx.lineTo(p[0]!, p[1]! + 0.1);
-  // Curve through the middle of each pair of points, so lines don't look jagged.
+  // Round each bend a little. Only near the bend, so straight lines stay straight
+  // and a corner stays a corner.
+  const near = (fx: number, fy: number, tx: number, ty: number): [number, number] => {
+    const share = Math.min(0.5, 22 / (Math.hypot(tx - fx, ty - fy) || 1));
+    return [fx + (tx - fx) * share, fy + (ty - fy) * share];
+  };
   let i = 2;
-  for (; i < p.length - 2; i += 2)
-    ctx.quadraticCurveTo(p[i]!, p[i + 1]!, (p[i]! + p[i + 2]!) / 2, (p[i + 1]! + p[i + 3]!) / 2);
+  for (; i < p.length - 2; i += 2) {
+    const [x, y] = [p[i]!, p[i + 1]!];
+    ctx.lineTo(...near(x, y, p[i - 2]!, p[i - 1]!));
+    ctx.quadraticCurveTo(x, y, ...near(x, y, p[i + 2]!, p[i + 3]!));
+  }
   if (i < p.length) ctx.lineTo(p[i]!, p[i + 1]!);
   ctx.stroke();
 }

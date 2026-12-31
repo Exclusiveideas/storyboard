@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef } from "react";
 import { limits } from "../../board/limits.ts";
 
-type Props = { text: string; full: boolean; label: string; onWrite: (text: string) => void; onFocus: () => void; onBlur: () => void };
+type Props = { text: string; full: boolean; placeholder: string; label: string; onWrite: (text: string) => void; onFocus: () => void; onBlur: () => void };
 
 /** A caption that others may be writing in too, so the cursor has to stay put
  *  when letters appear before it. */
-export function Caption({ text, full, label, onWrite, onFocus, onBlur }: Props) {
+export function Caption({ text, full, placeholder, label, onWrite, onFocus, onBlur }: Props) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const composing = useRef(false); // writing accents or Chinese, for example
 
@@ -26,10 +26,9 @@ export function Caption({ text, full, label, onWrite, onFocus, onBlur }: Props) 
       ref={ref}
       defaultValue={text}
       aria-label={label}
-      placeholder="What happens?"
+      placeholder={placeholder}
       readOnly={full}
       maxLength={limits.caption}
-      rows={3}
       onInput={(e) => composing.current || onWrite(e.currentTarget.value)}
       onCompositionStart={() => (composing.current = true)}
       onCompositionEnd={(e) => {

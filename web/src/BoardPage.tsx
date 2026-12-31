@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { Shot } from "../../board/board.ts";
 import { limits } from "../../board/limits.ts";
-import { Caption } from "./Caption.tsx";
 import { Desk } from "./Desk.tsx";
-import { Frame } from "./Frame.tsx";
+import { Mark, Play } from "./icons.tsx";
+import { Invite } from "./Invite.tsx";
 import { LiveBoard } from "./live.ts";
+import { Message } from "./Message.tsx";
+import { People } from "./People.tsx";
 import { colours, keepName, myName } from "./people.ts";
+import { Screen } from "./Player.tsx";
+import { fill } from "./start.ts";
+import { Wall } from "./Wall.tsx";
+import { count, length } from "./words.ts";
 
 const address = (name: string) => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live/${name}`;
 
@@ -14,11 +19,17 @@ function useLive(name: string) {
   useEffect(() => {
     const opened = new LiveBoard(address(name), myName());
     setLive(opened);
+    // Changes that aren't saved yet only live on this page.
+    const leave = (e: BeforeUnloadEvent) => {
+      if (opened.waiting) e.preventDefault();
+    };
     addEventListener("online", opened.hurry);
     document.addEventListener("visibilitychange", opened.hurry);
+    addEventListener("beforeunload", leave);
     return () => {
       removeEventListener("online", opened.hurry);
       document.removeEventListener("visibilitychange", opened.hurry);
+      removeEventListener("beforeunload", leave);
       opened.close();
     };
   }, [name]);
@@ -33,23 +44,25 @@ export function BoardPage({ name }: { name: string }) {
 function Open({ live }: { live: LiveBoard }) {
   useSyncExternalStore(live.listen, () => live.version);
   const [openShot, setOpenShot] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [watching, setWatching] = useState(false);
+  const [deleted, setDeleted] = useState<{ shot: string; number: number | null } | null>(null);
   const { board } = live;
   const shots = board.list();
   const paper = colours(live.people);
+  const myPaper = useRef("#fff"); // stays yours while you're offline
+  myPaper.current = paper.get(board.site) ?? myPaper.current;
   const at = shots.findIndex((s) => s.id === openShot);
 
-  // Give a new board three empty frames, so there's something to draw on.
   const fresh = useRef(location.hash === "#new");
   useEffect(() => {
     if (!fresh.current || live.status !== "online") return;
     fresh.current = false;
     history.replaceState(null, "", location.pathname);
-    if (!shots.length) for (let i = 0; i < 3; i++) board.add();
+    if (!shots.length) fill(board);
   });
 
   useEffect(() => {
-    document.title = board.title ? `${board.title}, a storyboard` : "Storyboard";
+    document.title = `${board.title || "Untitled film"} · Storyboard`;
   }, [board.title]);
 
   useEffect(() => {
@@ -63,19 +76,61 @@ function Open({ live }: { live: LiveBoard }) {
     return () => removeEventListener("keydown", press);
   }, [live]);
 
-  const close = useCallback(() => {
+  useEffect(() => {
+    if (!deleted) return;
+    const timer = setTimeout(() => setDeleted(null), 7000);
+    return () => clearTimeout(timer);
+  }, [deleted]);
+
+  // Someone may take a shot down while you have it open.
+  const gone = openShot !== null && at < 0;
+  useEffect(() => {
+    if (!gone) return;
+    setDeleted({ shot: openShot!, number: null });
     setOpenShot(null);
     live.here({ shot: null });
-  }, [live]);
+  }, [gone, openShot, live]);
+
+  // Back on the wall, the keyboard carries on from where it was.
+  const [backTo, setBackTo] = useState<string | null>(null);
+  useEffect(() => {
+    if (!backTo) return;
+    document.querySelector<HTMLElement>(backTo)?.focus();
+    setBackTo(null);
+  }, [backTo]);
+
+  const close = useCallback(() => {
+    setBackTo(`[data-shot="${openShot}"] .open`);
+    setOpenShot(null);
+    live.here({ shot: null });
+  }, [live, openShot]);
 
   const turn = useCallback(
-    (by: number) =>
-      setOpenShot((now) => {
-        const all = live.board.list();
-        return all[all.findIndex((s) => s.id === now) + by]?.id ?? now;
-      }),
-    [live],
+    (by: number) => {
+      const all = live.board.list();
+      const now = all.findIndex((s) => s.id === openShot);
+      const next = all[now + by]?.id ?? (by > 0 && live.roomForShots ? live.board.add() : openShot);
+      setOpenShot(next);
+    },
+    [live, openShot],
   );
+  const stopWatching = useCallback(() => {
+    setWatching(false);
+    setBackTo(".watch");
+  }, []);
+
+  if (live.status === "full")
+    return (
+      <Message title="No room at the desk">
+        <p>{limits.people} people are drawing here already. When someone leaves, you’ll be let in without doing anything.</p>
+      </Message>
+    );
+  if (!live.loaded)
+    return live.status === "opening" ? null : (
+      <Message title="Can’t reach the wall">
+        <p>Check your internet. This page keeps trying, and opens by itself when it gets through.</p>
+      </Message>
+    );
 
   const others = live.people
     .filter((site) => site !== board.site)
@@ -85,203 +140,122 @@ function Open({ live }: { live: LiveBoard }) {
       colour: paper.get(site)!,
       here: live.doing.get(site) ?? { shot: null },
     }));
-
-  const invite = async () => {
-    try {
-      await navigator.clipboard.writeText(location.href);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      live.notice = `Copy this address: ${location.href}`;
-      setCopied(false);
-    }
-  };
-
-  if (live.status === "full")
-    return (
-      <main className="front">
-        <h1>This board is full</h1>
-        <p>{limits.people} people are here already. You’ll join by yourself when someone leaves.</p>
-      </main>
-    );
-
-  return (
-    <>
-      <header>
-        <a href="/" aria-label="Storyboard, front page">
-          <img src="/favicon.svg" alt="" width="36" height="36" />
-        </a>
-        <Title title={board.title} onChange={(t) => board.retitle(t)} />
-        <Status live={live} />
-        <ul className="people" aria-label="People here">
-          {live.people.map((site) => (
-            <li key={site} style={{ background: paper.get(site) }}>
-              {site === board.site ? <Me live={live} name={board.nameOf(site)} /> : board.nameOf(site)}
-            </li>
-          ))}
-        </ul>
-        <button className="dark" onClick={() => void invite()}>
-          {copied ? "Link copied" : "Invite"}
-        </button>
-      </header>
-      {live.notice && (
-        <p className="notice" role="alert">
-          {live.notice} <button onClick={() => live.dismiss()}>OK</button>
-        </p>
-      )}
-      {live.full && <p className="notice">This board is full. Start a new one to draw more.</p>}
-      {at >= 0 ? (
-        <Desk
-          live={live}
-          shot={shots[at]!}
-          number={at + 1}
-          others={others.filter((o) => o.here.shot === openShot)}
-          onTurn={turn}
-          onClose={close}
-        />
-      ) : (
-        <main className="sheet">
-          {!live.loaded ? (
-            <p>{live.status === "opening" ? "Opening the board…" : "The board isn’t answering. Trying again…"}</p>
-          ) : (
-            <ol>
-              {shots.map((shot, i) => (
-                <Card
-                  key={shot.id}
-                  live={live}
-                  shot={shot}
-                  number={i + 1}
-                  last={i === shots.length - 1}
-                  others={others.filter((o) => o.here.shot === shot.id)}
-                  onOpen={() => setOpenShot(shot.id)}
-                />
-              ))}
-              {shots.length < limits.shots && !live.full && (
-                <li className="add">
-                  <button onClick={() => board.add()}>Add a shot</button>
-                </li>
-              )}
-            </ol>
-          )}
-        </main>
-      )}
-    </>
+  const people = (
+    <People
+      me={{ name: board.nameOf(board.site), colour: myPaper.current, online: live.status === "online" }}
+      others={others}
+      numberOf={(shot) => shots.findIndex((s) => s.id === shot) + 1}
+      onRename={(name) => {
+        keepName(name);
+        live.rename(name);
+      }}
+      onVisit={setOpenShot}
+    />
   );
-}
 
-function Card(props: {
-  live: LiveBoard;
-  shot: Shot;
-  number: number;
-  last: boolean;
-  others: { site: string; name: string; colour: string; here: { writing?: boolean } }[];
-  onOpen: () => void;
-}) {
-  const { live, shot, number, last, others, onOpen } = props;
-  const { board } = live;
   return (
-    <li>
-      <button className="frame" onClick={onOpen} aria-label={`Draw on shot ${number}`}>
-        <Frame lines={shot.lines} label="" />
-        {!shot.lines.length && <span className="hint">Draw here</span>}
-        <span className="here">
-          {others.map((o) => (
-            <span key={o.site} style={{ background: o.colour }}>
-              {o.name} {o.here.writing ? "is writing" : "is here"}
-            </span>
-          ))}
-        </span>
-      </button>
-      {shot.savedFrom && (
-        <div className="saved">
-          <p>
-            {shot.savedFrom === board.site ? "You" : board.nameOf(shot.savedFrom)} deleted this shot while someone was
-            still working on it, so it came back.
+    <div className="on-red">
+      <div inert={at >= 0 || watching}>
+        <header className="top">
+          <a className="home" href="/" aria-label="Storyboard, front page">
+            <Mark />
+          </a>
+          <div className="film">
+            <h1>
+              <Title title={board.title} onSave={(to) => board.retitle(to)} />
+            </h1>
+            <p role="status">
+              {live.status !== "online"
+                ? "Offline"
+                : live.waiting > 3
+                  ? "Saving…"
+                  : `${count(shots.length, "shot")}, ${length(shots.reduce((n, s) => n + s.seconds, 0))}. All saved`}
+            </p>
+          </div>
+          {people}
+          <Invite />
+          <button className="main watch" onClick={() => setWatching(true)} disabled={!shots.length}>
+            <Play /> Watch
+          </button>
+        </header>
+        {live.status !== "online" && (
+          <p className="strip" role="alert">
+            <strong>You’re offline.</strong>{" "}
+            {live.waiting
+              ? `Keep going. ${count(live.waiting, "change")} will be saved when you’re back, so don’t close this page.`
+              : "Keep going. Your changes will be saved when you’re back."}
           </p>
-          <button onClick={() => board.keep(shot.id)}>Keep it</button>
-          <button onClick={() => board.delete(shot.id)}>Delete it</button>
-        </div>
-      )}
-      <Caption
-        text={shot.caption}
-        full={live.full}
-        label={`Caption of shot ${number}`}
-        onWrite={(text) => board.write(shot.id, text)}
-        onFocus={() => live.here({ shot: shot.id, writing: true })}
-        onBlur={() => live.here({ shot: null })}
-      />
-      <div className="row">
-        <b>{number}</b>
-        <button onClick={() => board.move(shot.id, number - 2)} disabled={number === 1} aria-label="Move earlier">
-          ←
-        </button>
-        <button onClick={() => board.move(shot.id, number)} disabled={last} aria-label="Move later">
-          →
-        </button>
-        <button onClick={() => board.delete(shot.id)}>Delete</button>
+        )}
+        {live.notice && (
+          <p className="strip" role="alert">
+            {live.notice}
+            <button className="link" onClick={() => live.dismiss()}>
+              OK
+            </button>
+          </p>
+        )}
+        {live.full && <p className="strip">This wall is full. You can still move shots and watch the film.</p>}
+        <main>
+          {!shots.length && (
+            <p className="strip">
+              Nothing is on this wall. If you expected a film here, it may have been cleared: that happens 7 days after the last
+              change.
+            </p>
+          )}
+          <Wall
+            live={live}
+            shots={shots}
+            others={others}
+            onOpen={setOpenShot}
+            onDeleted={(shot, number) => {
+              board.delete(shot);
+              setDeleted({ shot, number });
+            }}
+          />
+        </main>
+        {deleted && !shots.some((s) => s.id === deleted.shot) && (
+          <div className="toast" role="status">
+            {deleted.number ? `Shot ${deleted.number} is down` : "That shot was taken down"}
+            <button
+              className="link"
+              onClick={() => {
+                board.keep(deleted.shot);
+                setDeleted(null);
+              }}
+            >
+              Put it back
+            </button>
+          </div>
+        )}
       </div>
-    </li>
+      {at >= 0 && <Desk live={live} shots={shots} at={at} others={others} people={people} onTurn={turn} onClose={close} />}
+      {watching && <Screen shots={shots} title={board.title} onClose={stopWatching} />}
+    </div>
   );
 }
 
-/** Text that is saved when you leave the box or press Enter. */
-function Field(props: { value: string; label: string; empty: string; most: number; onSave: (text: string) => void }) {
+/** Saved when you press Enter or leave it. Escape puts the old title back. */
+function Title({ title, onSave }: { title: string; onSave: (title: string) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   const cancelled = useRef(false);
-  const save = () => {
-    const text = draft?.trim();
-    if (!cancelled.current && text !== undefined && text !== props.value) props.onSave(text);
-    cancelled.current = false;
-    setDraft(null);
-  };
   return (
     <input
-      value={draft ?? props.value}
-      aria-label={props.label}
-      placeholder={props.empty}
-      maxLength={props.most}
-      size={Math.max(4, (draft ?? (props.value || props.empty)).length)}
+      value={draft ?? title}
+      aria-label="Name of the film"
+      placeholder="Untitled film"
+      maxLength={80}
+      autoComplete="off"
+      size={Math.max(8, (draft ?? (title || "Untitled film")).length)}
       onChange={(e) => setDraft(e.target.value)}
-      onBlur={save}
       onKeyDown={(e) => {
         if (e.key === "Escape") cancelled.current = true;
         if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
       }}
+      onBlur={() => {
+        if (draft !== null && !cancelled.current && draft.trim() !== title) onSave(draft.trim());
+        cancelled.current = false;
+        setDraft(null);
+      }}
     />
-  );
-}
-
-const Title = (p: { title: string; onChange: (title: string) => void }) => (
-  <h1>
-    <Field value={p.title} label="Film title" empty="Untitled film" most={80} onSave={p.onChange} />
-  </h1>
-);
-
-const Me = ({ live, name }: { live: LiveBoard; name: string }) => (
-  <Field
-    value={name}
-    label="Your name"
-    empty="Your name"
-    most={30}
-    onSave={(to) => {
-      if (!to) return;
-      keepName(to);
-      live.rename(to);
-    }}
-  />
-);
-
-function Status({ live }: { live: LiveBoard }) {
-  const n = live.waiting;
-  const text =
-    live.status === "online"
-      ? n > 0 ? "Saving…" : "Saved"
-      : !live.loaded
-        ? "Connecting…"
-        : n > 0 ? `Offline. ${n} ${n === 1 ? "change" : "changes"} waiting` : "Offline. You can keep working";
-  return (
-    <p className="status" role="status">
-      {text}
-    </p>
   );
 }

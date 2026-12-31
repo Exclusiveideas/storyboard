@@ -42,6 +42,9 @@ export class Rooms {
   /** Give someone everything after `after`, and tell the others they came.
    *  Says no if the board is full. */
   enter(name: string, site: string, socket: WebSocket, after: number): Person | null {
+    // Another version of the server may have told this person that something is saved
+    // a moment ago. Without it, what they still hold wouldn't fit on the board.
+    this.share();
     const room = this.rooms.get(name) ?? this.load(name);
     // A phone that lost its signal can come back before we notice that it left.
     for (const old of room.people) if (old.site === site) this.leave(name, old, 4000);

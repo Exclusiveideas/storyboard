@@ -288,7 +288,8 @@ export class Board {
     this.rememberDeleted(shot);
   }
 
-  /** Someone deleted this without seeing all of it. Say that it stays. */
+  /** Bring a deleted shot back, or say that one stays after someone deleted it
+   *  without having seen all of it. */
   keep(shot: Id) {
     this.make({ t: "set", on: shot, key: "kept", to: 1 });
   }
@@ -315,6 +316,12 @@ export class Board {
   }
   get canRedo() {
     return this.redos.length > 0;
+  }
+
+  /** Forget what could be undone, so undo can't take away what was here to start with. */
+  settle() {
+    this.undos = [];
+    this.redos = [];
   }
 
   undo() {

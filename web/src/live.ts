@@ -50,6 +50,10 @@ export class LiveBoard {
     return this.bytes > limits.bytes;
   }
 
+  get roomForShots() {
+    return !this.full && this.board.size < limits.shots;
+  }
+
   listen = (listener: () => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -113,7 +117,10 @@ export class LiveBoard {
       this.socket.send(JSON.stringify(message));
   }
 
+  private mine: Here = { shot: null };
+
   here(here: Here) {
+    this.mine = here;
     this.send({ here });
   }
 
@@ -137,6 +144,8 @@ export class LiveBoard {
       this.status = "opening";
       this.connect();
     } else if ("people" in message) {
+      // Someone new doesn't know what we're doing yet.
+      if (message.people.some((site) => !this.people.includes(site))) this.send({ here: this.mine });
       this.people = message.people;
       for (const site of this.doing.keys()) if (!message.people.includes(site)) this.doing.delete(site);
     } else {
@@ -162,6 +171,7 @@ export class LiveBoard {
       length = 0;
     }
     if (part.length) this.send({ changes: part });
+    this.send({ here: this.mine });
     if (!this.board.hasName(this.board.site)) this.board.name(this.name);
   }
 

@@ -1,0 +1,72 @@
+.top { position: relative; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 16px var(--edge); color: #fff; }
+.home { display: flex; }
+.film { display: flex; flex: 1 1 260px; flex-wrap: wrap; align-items: baseline; gap: 0 16px; }
+.film input { max-width: 100%; padding: 5px 0 3px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; font: 700 25px/1.2 var(--script); field-sizing: content; }
+.film input::placeholder { color: #ffd9cf; opacity: 1; }
+.film input:hover { border-color: rgb(255 255 255 / 0.55); }
+.film input:focus { outline: 0; border-color: #fff; }
+.film p { font-size: 16px; }
+.people { display: flex; flex-wrap: wrap; gap: 8px; }
+.people .panel { min-width: 230px; }
+.people .panel p { color: var(--quiet); }
+.people .panel input { width: 100%; margin: 2px 0 8px; padding: 4px 0; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0; background: none; font: 700 26px/1.2 var(--narrow); }
+.people .panel input:focus { outline: 0; background: var(--blush); }
+.invite img, .invite .code { width: 168px; height: 168px; }
+.invite .code svg { width: 100%; height: 100%; }
+.invite .code { margin: 12px 0; }
+.invite .main { width: 100%; margin-top: 12px; }
+
+.strip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin: 0 var(--edge) 16px; padding: 10px 16px; background: var(--note); color: var(--ink); }
+
+.wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: clamp(18px, 2vw, 30px); align-items: start; padding: 6px var(--edge) 110px; }
+.card { position: relative; color: var(--ink); background: var(--paper); box-shadow: 5px 6px 0 var(--wall-deep); }
+.card.arriving { animation: pin 0.28s ease-out; }
+@keyframes pin { from { scale: 1.06; rotate: -1.2deg; opacity: 0; } }
+.card.space { box-shadow: none; background: var(--wall-deep); }
+.card.space > * { visibility: hidden; }
+.card.held { position: fixed; z-index: 40; pointer-events: none; rotate: 1.6deg; box-shadow: 14px 18px 0 rgb(80 12 0 / 0.45); }
+.open { position: relative; display: block; width: 100%; padding: 12px 12px 0; cursor: pointer; }
+.frame { position: relative; display: block; aspect-ratio: 16 / 9; background: var(--paper); outline: 2px solid var(--ink); }
+.frame canvas { display: block; width: 100%; height: 100%; }
+.blank { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; color: var(--quiet); font-size: 16px; }
+@media (hover: hover) {
+  .open:hover .frame { outline: 4px solid var(--wall); }
+  .open:hover .blank { color: var(--ink); }
+}
+.at { position: absolute; z-index: 2; top: -10px; right: -8px; display: flex; gap: 8px; }
+.card textarea, .caption textarea { display: block; width: 100%; border: 0; border-radius: 0; background: none; font: 17px/1.35 var(--script); resize: none; }
+.card textarea { height: 82px; padding: 12px 14px 0; }
+textarea::placeholder { color: var(--quiet); opacity: 1; }
+.card textarea:focus { outline: 0; background: linear-gradient(var(--blush), var(--blush)) no-repeat 0 6px; }
+.foot { display: flex; align-items: center; padding: 0 6px 4px 0; }
+.grip { display: flex; align-items: center; gap: 8px; padding: 0 12px; font: 800 34px/1 var(--narrow); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.grip svg { color: var(--quiet); }
+.grip:hover svg { color: var(--ink); }
+.time { display: flex; align-items: center; margin-inline: auto 4px; }
+.time output { min-width: 3.4em; text-align: center; font-variant-numeric: tabular-nums; }
+.foot button:not(.grip) { min-width: 38px; display: grid; place-items: center; border-radius: 3px; }
+.foot button:not(.grip):hover:not(:disabled) { background: var(--blush); }
+.foot button:disabled { opacity: 0.3; }
+/* The note someone sticks on when a deleted shot comes back. */
+.stuck { margin: 12px 12px 0; padding: 12px 14px 4px; background: var(--note); font-size: 16px; line-height: 1.35; }
+.stuck .link { margin-inline-end: 20px; }
+.pin { display: grid; place-content: center; gap: 4px; width: 100%; aspect-ratio: 16 / 9; border: 3px dashed rgb(255 255 255 / 0.75); color: #fff; font: 700 27px/1.1 var(--narrow); }
+.pin:hover { border-style: solid; background: var(--wall-deep); }
+.pin small { font: 400 16px/1.3 "Sofia Sans Variable", sans-serif; }
+
+.toast { position: fixed; z-index: 50; left: 50%; bottom: 22px; translate: -50% 0; display: flex; align-items: center; gap: 18px; width: max-content; max-width: calc(100vw - 28px); padding: 6px 20px; background: var(--ink); color: #fff; }
+.toast .link { color: var(--note); }
+.toast :focus-visible { outline-color: #fff; }
+
+.message { display: grid; gap: 18px; align-content: center; justify-items: start; min-height: 78dvh; padding: 32px max(6vw, 20px); color: #fff; }
+.message h1 { font-size: clamp(52px, 9vw, 120px); line-height: 0.92; max-width: 11ch; }
+.message p { max-width: 46ch; font-size: 19px; }
+
+@media (max-width: 640px) {
+  .film { flex-basis: calc(100% - 70px); }
+  .film input { font-size: 21px; }
+  .people { flex: 1; }
+  .pin { aspect-ratio: auto; height: 108px; }
+  .hang.invite .panel { right: 0; }
+  .people .panel { left: 0; right: auto; }
+}

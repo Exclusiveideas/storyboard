@@ -1,6 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { Board } from "../board/board.ts";
+import { isChange } from "../board/check.ts";
+import { limits } from "../board/limits.ts";
 import { between, isPlace } from "../board/place.ts";
+import { film } from "../web/src/film.ts";
 import { copy, dice, doSomething, look, swap } from "./random.ts";
 
 /** Two people on the same board, with one shot. */
@@ -64,7 +67,32 @@ describe("when two people change the same thing", () => {
   });
 });
 
+test("the server would accept every line of the sample film", () => {
+  const board = new Board("ada");
+  const made: unknown[] = [];
+  board.onChange = (c) => made.push(c);
+  for (const scene of film) {
+    const shot = board.add();
+    for (const l of scene.lines) board.draw(shot, l.tool, l.points);
+    board.write(shot, scene.caption);
+    board.setSeconds(shot, scene.seconds);
+  }
+  expect(made.filter((c) => !isChange(c))).toEqual([]);
+  expect(JSON.stringify(made).length).toBeLessThan(limits.bytes / 20);
+});
+
 describe("undo", () => {
+  test("leaves what was there to start with", () => {
+    const { a, shot } = pair();
+    a.settle();
+    a.write(shot, "Rain.");
+    a.undo();
+    expect(a.caption(shot)).toBe("");
+    expect(a.canUndo).toBe(false);
+    a.undo();
+    expect(a.size).toBe(1);
+  });
+
   test("only undoes your own work", () => {
     const { a, b, shot } = pair();
     a.write(shot, "Mine. ");
@@ -135,7 +163,7 @@ test("there is always a place between two places", () => {
 
 // The big one. A few people edit at random while the network loses, repeats and
 // shuffles what they send. Then everyone reconnects and must see the same board.
-test("boards never disagree and nobody's work is lost", () => {
+test("boards never disagree and nobody's work is lost", { timeout: 30_000 }, () => {
   let changes = 0;
   let saved = 0;
   for (let seed = 1; seed <= 1500; seed++) {

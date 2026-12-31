@@ -1,47 +1,53 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Shot } from "../../board/board.ts";
-import { id, type Tool } from "../../board/change.ts";
-import type { Here } from "../../board/message.ts";
+import type { Tool } from "../../board/change.ts";
 import { Caption } from "./Caption.tsx";
 import { Frame } from "./Frame.tsx";
-import { high, thin, touches, wide } from "./ink.ts";
+import { Back, Next, Redo, Sheets, Tooling, Undo } from "./icons.tsx";
 import type { LiveBoard } from "./live.ts";
+import { Paper } from "./Paper.tsx";
+import type { Other } from "./People.tsx";
+import { ask } from "./words.ts";
 
-const tools = [
-  { name: "pencil", label: "Pencil", key: "p" },
-  { name: "red", label: "Red pencil", key: "r" },
-  { name: "tone", label: "Shade", key: "s" },
-  { name: "eraser", label: "Eraser", key: "e" },
+const tray = [
+  { tool: "pencil", name: "Pencil", key: "p" },
+  { tool: "red", name: "Red", key: "r" },
+  { tool: "tone", name: "Shade", key: "s" },
+  { tool: "eraser", name: "Eraser", key: "e" },
 ] as const;
 
 type Props = {
   live: LiveBoard;
-  shot: Shot;
-  number: number;
-  others: { site: string; name: string; colour: string; here: Here }[];
+  shots: Shot[];
+  at: number;
+  others: Other[];
+  people: ReactNode;
   onTurn: (by: number) => void;
   onClose: () => void;
 };
 
-/** One shot, big enough to draw on. */
-export function Desk({ live, shot, number, others, onTurn, onClose }: Props) {
+/** One shot, with the room dark and the lamp on the paper. */
+export function Desk({ live, shots, at, others, people, onTurn, onClose }: Props) {
   const [tool, setTool] = useState<Tool | "eraser">("pencil");
-  const [line, setLine] = useState<number[] | null>(null);
-  const [rubbed, setRubbed] = useState<Set<string>>(new Set());
-  const paper = useRef<HTMLDivElement>(null);
-  const told = useRef(0);
+  const [through, setThrough] = useState(false);
+  const room = useRef<HTMLElement>(null);
   const { board } = live;
+  const shot = shots[at]!;
+  const before = shots[at - 1];
+  const number = at + 1;
 
-  // Say which shot we're on, so others see us here.
-  useEffect(() => live.here({ shot: shot.id }), [live, shot.id, live.status]);
+  useEffect(() => live.here({ shot: shot.id }), [live, shot.id]);
+  useEffect(() => room.current?.focus(), []);
 
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement;
       if (e.key === "Escape") return typing ? (e.target as HTMLElement).blur() : onClose();
       if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
-      const found = tools.find((t) => t.key === e.key.toLowerCase());
-      if (found) setTool(found.name);
+      const key = e.key.toLowerCase();
+      const found = tray.find((t) => t.key === key);
+      if (found) setTool(found.tool);
+      if (key === "t") setThrough((on) => !on);
       if (e.key === "ArrowLeft") onTurn(-1);
       if (e.key === "ArrowRight") onTurn(1);
     };
@@ -49,126 +55,93 @@ export function Desk({ live, shot, number, others, onTurn, onClose }: Props) {
     return () => removeEventListener("keydown", press);
   }, [onClose, onTurn]);
 
-  const spot = (e: { clientX: number; clientY: number }): [number, number] => {
-    const box = paper.current!.getBoundingClientRect();
-    const fit = (n: number, most: number) => Math.round(Math.max(-50, Math.min(most + 50, n * most)));
-    return [fit((e.clientX - box.left) / box.width, wide), fit((e.clientY - box.top) / box.height, high)];
-  };
-
-  const rub = (at: [number, number]) => {
-    const hit = shot.lines.filter((l) => touches(l, ...at)).map((l) => id(l.site, l.count));
-    if (hit.length) setRubbed((old) => new Set([...old, ...hit]));
-  };
-
-  const down = (e: PointerEvent) => {
-    if (!e.isPrimary || e.button !== 0 || live.full) return;
-    e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    (document.activeElement as HTMLElement | null)?.blur();
-    setLine(spot(e));
-    if (tool === "eraser") rub(spot(e));
-  };
-
-  const move = (e: PointerEvent) => {
-    if (!e.isPrimary) return;
-    const at = spot(e);
-    let points = line;
-    if (line) {
-      // The browser joins fast movements into one event. Take them apart again.
-      const steps = e.nativeEvent.getCoalescedEvents?.() ?? [];
-      const all = (steps.length ? steps : [e]).map(spot);
-      if (tool === "eraser") all.forEach(rub);
-      else setLine((points = [...line, ...all.flat()].slice(0, 4000)));
-    }
-    if (Date.now() - told.current < 50) return;
-    told.current = Date.now();
-    const drawing = points && tool !== "eraser" ? { line: { tool, points: thin(points) } } : {};
-    live.here({ shot: shot.id, pencil: at, ...drawing });
-  };
-
-  const up = (e: PointerEvent, keep: boolean) => {
-    if (!e.isPrimary || !line) return;
-    if (keep && tool === "eraser") board.rub(shot.id, [...rubbed]);
-    else if (keep && tool !== "eraser") board.draw(shot.id, tool, thin(line));
-    setLine(null);
-    setRubbed(new Set());
-    live.here({ shot: shot.id, pencil: spot(e) });
-  };
-
-  const lines: { tool: Tool; points: number[] }[] = rubbed.size
-    ? shot.lines.filter((l) => !rubbed.has(id(l.site, l.count)))
-    : [...shot.lines];
-  for (const o of others) if (o.here.line) lines.push(o.here.line);
-  if (line && tool !== "eraser") lines.push({ tool, points: line });
-
   return (
-    <section className="desk" aria-label={`Shot ${number}`}>
-      <div className="tools" role="toolbar" aria-label="Drawing tools">
-        {tools.map((t) => (
-          <button
-            key={t.name}
-            className={`tool ${t.name}`}
-            aria-pressed={tool === t.name}
-            title={`${t.label} (${t.key.toUpperCase()})`}
-            onClick={() => setTool(t.name)}
+    <section className="desk" aria-label={`Shot ${number}`} ref={room} tabIndex={-1} style={{ outline: 0 }}>
+      <div className="bar">
+        <button className="plain" onClick={onClose} title="Back to the wall (Esc)">
+          <Back /> Wall
+        </button>
+        <h2>Shot {number}</h2>
+        {people}
+      </div>
+      <div className="bench">
+        <div className="lit paper-like">
+          <Paper
+            shot={shot}
+            tool={tool}
+            label={`Drawing of shot ${number}`}
+            locked={live.full}
+            others={others.filter((o) => o.here.shot === shot.id)}
+            onDraw={(with_, points) => board.draw(shot.id, with_, points)}
+            onRub={(lines) => board.rub(shot.id, lines)}
+            onHere={(here) => live.here({ shot: shot.id, ...here })}
           >
-            <i aria-hidden />
-            {t.label}
+            {through && before && (
+              <div className="under">
+                <Frame lines={before.lines} label={`Shot ${number - 1}, showing through`} />
+              </div>
+            )}
+          </Paper>
+          <div className="caption">
+            <Caption
+              key={shot.id}
+              text={shot.caption}
+              full={live.full}
+              placeholder={ask(at)}
+              label={`What happens in shot ${number}`}
+              onWrite={(text) => board.write(shot.id, text)}
+              onFocus={() => live.here({ shot: shot.id, writing: true })}
+              onBlur={() => live.here({ shot: shot.id })}
+            />
+          </div>
+        </div>
+        <p className="turn">Turn your phone sideways for a bigger sheet.</p>
+      </div>
+      <div className="tray">
+        <div className="side">
+          <button onClick={() => board.undo()} disabled={!board.canUndo} aria-label="Undo" title="Undo your last change (⌘Z or Ctrl Z)">
+            <Undo />
           </button>
-        ))}
-        <button onClick={() => board.undo()} disabled={!board.canUndo}>
-          Undo
-        </button>
-        <button onClick={() => board.redo()} disabled={!board.canRedo}>
-          Redo
-        </button>
-        <button className="dark" onClick={onClose}>
-          Done
-        </button>
-      </div>
-      <div
-        className="frame paper"
-        ref={paper}
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={(e) => up(e, true)}
-        onPointerCancel={(e) => up(e, false)}
-      >
-        <Frame lines={lines} label={`Drawing of shot ${number}`} />
-        {others.map(
-          (o) =>
-            o.here.pencil && (
-              <span
-                key={o.site}
-                className={o.here.pencil[0] > wide * 0.85 ? "pencil flip" : "pencil"}
-                style={{
-                  left: `${(o.here.pencil[0] / wide) * 100}%`,
-                  top: `${(o.here.pencil[1] / high) * 100}%`,
-                  background: o.colour,
-                }}
-              >
-                {o.name}
-              </span>
-            ),
-        )}
-      </div>
-      <div className="under">
-        <button onClick={() => onTurn(-1)} aria-label="Previous shot">
-          ←
-        </button>
-        <b>Shot {number}</b>
-        <Caption
-          key={shot.id}
-          text={shot.caption}
-          full={live.full}
-          label={`Caption of shot ${number}`}
-          onWrite={(text) => board.write(shot.id, text)}
-          onFocus={() => live.here({ shot: shot.id, writing: true })}
-          onBlur={() => live.here({ shot: shot.id })}
-        />
-        <button onClick={() => onTurn(1)} aria-label="Next shot">
-          →
-        </button>
+          <button onClick={() => board.redo()} disabled={!board.canRedo} aria-label="Redo" title="Redo (⇧⌘Z or Ctrl Shift Z)">
+            <Redo />
+          </button>
+          <button
+            aria-pressed={through && !!before}
+            disabled={!before}
+            onClick={() => setThrough(!through)}
+            title={before ? "See the shot before through the paper (T)" : "The first shot has nothing under it"}
+          >
+            <Sheets /> Trace
+          </button>
+        </div>
+        <div className="pots" role="toolbar" aria-label="Drawing tools">
+          {tray.map((t) => (
+            <button
+              key={t.tool}
+              className="pot"
+              aria-pressed={tool === t.tool}
+              title={`${t.name} (${t.key.toUpperCase()})`}
+              onClick={() => setTool(t.tool)}
+            >
+              <Tooling tool={t.tool} />
+              <span>{t.name}</span>
+            </button>
+          ))}
+        </div>
+        <div className="side right">
+          <button onClick={() => onTurn(-1)} disabled={!before} aria-label="Shot before" title="Shot before (←)">
+            <Back />
+          </button>
+          {at === shots.length - 1 && live.roomForShots ? (
+            <button onClick={() => onTurn(1)} title="Add a shot after this one (→)">
+              New shot <Next />
+            </button>
+          ) : (
+            <button onClick={() => onTurn(1)} disabled={at === shots.length - 1} aria-label="Next shot" title="Next shot (→)">
+              <Next />
+            </button>
+          )}
+        </div>
       </div>
     </section>
   );

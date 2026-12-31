@@ -1,9 +1,28 @@
-import "@fontsource-variable/familjen-grotesk";
+import "@fontsource-variable/sofia-sans";
+import "@fontsource-variable/sofia-sans-extra-condensed";
 import "@fontsource/courier-prime/400.css";
+import "@fontsource/courier-prime/700.css";
+import "./style/base.css";
+import "./style/board.css";
+import "./style/desk.css";
+import "./style/screen.css";
+import "./style/front.css";
 import { createRoot } from "react-dom/client";
 import { BoardPage } from "./BoardPage.tsx";
 import { Front } from "./Front.tsx";
-import "./style.css";
+import { Message } from "./Message.tsx";
 
 const board = /^\/b\/([a-z0-9]{12,24})$/.exec(location.pathname)?.[1];
-createRoot(document.getElementById("root")!).render(board ? <BoardPage name={board} /> : <Front />);
+const page = board ? (
+  <BoardPage name={board} />
+) : location.pathname === "/" ? (
+  <Front />
+) : (
+  <Message title="This shot was cut">
+    <p>There’s no page at this address. If someone sent you a link to a film, ask them to copy it again.</p>
+    <a className="main" href="/">
+      Go to the front page
+    </a>
+  </Message>
+);
+createRoot(document.getElementById("root")!).render(page);

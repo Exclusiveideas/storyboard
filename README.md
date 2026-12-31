@@ -1,5 +1,7 @@
 # Storyboard
 
+![The wall of a film called The last boat, with five drawn shots](docs/wall.webp)
+
 A storyboard that several people draw and write together, at the same time. If the
 internet drops, everyone keeps working, and nothing is lost when it comes back.
 
@@ -29,6 +31,20 @@ would start with a library such as [Yjs](https://yjs.dev).
 | delete a shot and work on it | The shot comes back with a note. A delete only counts for work that person had seen. |
 
 Undo only undoes your own work.
+
+## How it looks
+
+The site is three rooms, and the light tells you which one you're in.
+
+| Room | Light | What you do there |
+| --- | --- | --- |
+| The wall | red | hang the shots, order them, and time them |
+| The desk | dark, with a lamp on the paper | draw one shot |
+| The screen | black | watch the film |
+
+People's words are in Courier, because scripts are typed in it. The tool speaks in Sofia
+Sans. Each person gets a colour from the papers that film crews print script revisions on.
+Shade is hatching instead of grey, so every drawing still looks like pencil.
 
 ## The code
 

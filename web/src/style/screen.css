@@ -1,0 +1,18 @@
+.screen { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-rows: minmax(0, 1fr) auto; background: #000; color: #fff; }
+.player { container-type: size; position: relative; display: grid; place-content: center; }
+.player .picture { width: min(100cqw, 100cqh * 16 / 9); aspect-ratio: 16 / 9; background: #fff; position: relative; }
+.player .picture canvas { width: 100%; height: 100%; display: block; }
+.player .picture.empty { background: #000; }
+.words { position: absolute; left: 50%; bottom: 5%; translate: -50% 0; width: max-content; max-width: 84%; padding: 4px 12px 2px; background: rgb(0 0 0 / 0.82); color: #fff; font: clamp(16px, 2.1cqw, 30px)/1.35 var(--script); text-align: center; overflow-wrap: anywhere; }
+.empty .words { bottom: auto; top: 50%; translate: -50% -50%; font-size: clamp(20px, 3.4cqw, 44px); }
+.reel { display: flex; align-items: center; gap: 10px 14px; padding: 12px var(--edge) 16px; }
+.reel ol { display: flex; flex: 1; gap: 4px; }
+.reel li { display: flex; }
+.reel li button { position: relative; width: 100%; }
+.reel li button::before, .reel li i { content: ""; position: absolute; left: 0; top: 18px; height: 8px; width: 100%; background: #4a4340; }
+.reel li i { width: var(--done, 0%); background: var(--wall); }
+.reel li button:hover::before { background: #7b716d; }
+.the-end { display: grid; place-content: center; justify-items: center; gap: 24px; text-align: center; }
+.the-end h2 { font-size: clamp(80px, 20vw, 240px); line-height: 0.85; }
+.the-end p { font: 22px/1.4 var(--script); }
+.choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }

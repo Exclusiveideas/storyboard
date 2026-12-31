@@ -5,12 +5,14 @@ import { WebSocketServer } from "ws";
 import { isChange, isHere, isSite } from "../board/check.ts";
 import type { ToServer } from "../board/message.ts";
 import { pages } from "./pages.ts";
+import { Reports } from "./reports.ts";
 import { Rooms } from "./rooms.ts";
 import { Store } from "./store.ts";
 
 const env = process.env;
 const folder = env.DATA ?? env.STORAGE_DIR ?? "data";
 const days = 7; // boards nobody has changed for this long are deleted
+const reportDays = 30; // a reported board stays until I have looked at it, or this long
 const most = { boards: 2000, newPerHour: 30, perVisitor: 24, messagesPerSecond: 80 };
 
 mkdirSync(folder, { recursive: true });
@@ -18,7 +20,9 @@ const store = new Store(join(folder, "boards.db"));
 const rooms = new Rooms(store);
 const log = (what: string, more: object = {}) => console.log(JSON.stringify({ at: new Date(), what, ...more }));
 
-const http = createServer(pages(join(import.meta.dirname, "../web/dist")));
+const page = pages(join(import.meta.dirname, "../web/dist"));
+const reports = new Reports(store, rooms, env.REPORTS_KEY, visitor);
+const http = createServer((req, res) => (req.url?.startsWith("/api/") ? void reports.answer(req, res) : page(req, res)));
 const live = new WebSocketServer({
   noServer: true,
   maxPayload: 1_000_000,
@@ -48,7 +52,8 @@ http.on("upgrade", (req, socket, head) => {
   if (req.headers.origin && req.headers.origin.replace(/^https?:\/\//, "") !== req.headers.host) return refuse("403 Forbidden");
   const from = visitor(req);
   if ((connections.get(from) ?? 0) >= most.perVisitor) return refuse("429 Too Many Requests");
-  if (!store.has(name) && !rooms.open.has(name)) {
+  const removed = store.removed(name);
+  if (!removed && !store.has(name) && !rooms.open.has(name)) {
     const already = made.get(from) ?? 0;
     if (already >= most.newPerHour || store.countBoards() >= most.boards) return refuse("429 Too Many Requests");
     made.set(from, already + 1);
@@ -61,6 +66,7 @@ http.on("upgrade", (req, socket, head) => {
       else connections.delete(from);
     });
     ws.on("error", () => {}); // a close always follows
+    if (removed) return ws.close(4003, "removed");
     const person = rooms.enter(name, site, ws, after);
     if (!person) return ws.close(4001, "full");
     ws.on("close", () => rooms.leave(name, person));
@@ -111,7 +117,10 @@ setInterval(() => {
 
 const tidy = () => {
   made = new Map();
-  const gone = store.dropQuiet(Date.now() - days * 86_400_000, rooms.open);
+  reports.forget();
+  store.dropOldReports(Date.now() - reportDays * 86_400_000);
+  const reported = store.reports().map((r) => r.board);
+  const gone = store.dropQuiet(Date.now() - days * 86_400_000, new Set([...rooms.open, ...reported]));
   if (gone) log("deleted quiet boards", { gone });
 };
 tidy();

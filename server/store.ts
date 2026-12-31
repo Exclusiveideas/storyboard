@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import type { Change } from "../board/change.ts";
+import type { Report, Reported } from "../board/report.ts";
 
 export type Row = { n: number; board: string; body: string };
 
@@ -26,6 +27,8 @@ export class Store {
         UNIQUE (board, site, count)
       );
       CREATE INDEX IF NOT EXISTS changes_board ON changes (board, n);
+      CREATE TABLE IF NOT EXISTS reports (board TEXT NOT NULL, why TEXT NOT NULL, words TEXT NOT NULL, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS removed (board TEXT PRIMARY KEY, at INTEGER NOT NULL);
     `);
     this.sql = {
       add: this.db.prepare("INSERT INTO changes (board, site, count, body, at) VALUES (?, ?, ?, ?, ?)"),
@@ -36,6 +39,12 @@ export class Store {
       boards: this.db.prepare("SELECT count(DISTINCT board) AS n FROM changes"),
       quiet: this.db.prepare("SELECT board FROM changes GROUP BY board HAVING max(at) < ?"),
       drop: this.db.prepare("DELETE FROM changes WHERE board = ?"),
+      report: this.db.prepare("INSERT INTO reports (board, why, words, at) VALUES (?, ?, ?, ?)"),
+      reports: this.db.prepare("SELECT board, why, words, at FROM reports ORDER BY at"),
+      dropReports: this.db.prepare("DELETE FROM reports WHERE board = ?"),
+      dropOldReports: this.db.prepare("DELETE FROM reports WHERE at < ?"),
+      remove: this.db.prepare("INSERT OR IGNORE INTO removed (board, at) VALUES (?, ?)"),
+      removed: this.db.prepare("SELECT 1 FROM removed WHERE board = ?"),
       bytes: this.db.prepare(
         "SELECT (page_count - freelist_count) * page_size AS n FROM pragma_page_count, pragma_freelist_count, pragma_page_size",
       ),
@@ -88,6 +97,37 @@ export class Store {
     const quiet = (this.sql.quiet.all(before) as { board: string }[]).filter((b) => !except.has(b.board));
     for (const { board } of quiet) this.sql.drop.run(board);
     return quiet.length;
+  }
+
+  report({ board, why, words }: Report) {
+    this.sql.report.run(board, why, words, Date.now());
+  }
+  /** Oldest first, together for each board. */
+  reports(): Reported[] {
+    const found = new Map<string, Reported>();
+    for (const { board, ...report } of this.sql.reports.all() as (Reported["reports"][number] & { board: string })[]) {
+      if (!found.has(board)) found.set(board, { board, reports: [] });
+      found.get(board)!.reports.push(report);
+    }
+    return [...found.values()];
+  }
+  dropReports(board: string) {
+    this.sql.dropReports.run(board);
+  }
+  dropOldReports(before: number) {
+    this.sql.dropOldReports.run(before);
+  }
+
+  /** Delete a board, and remember its name so that nobody's browser brings it back. */
+  remove(board: string) {
+    this.together(() => {
+      this.sql.remove.run(board, Date.now());
+      this.sql.drop.run(board);
+      this.sql.dropReports.run(board);
+    });
+  }
+  removed(board: string) {
+    return this.sql.removed.get(board) !== undefined;
   }
 
   close() {

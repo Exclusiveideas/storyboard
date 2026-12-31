@@ -1,0 +1,30 @@
+# Asks my site whether a report is waiting. If one is, it opens an issue, and GitHub
+# emails me. When I've dealt with them all, it closes the issue. It never says which
+# board it is, because this repository is public.
+name: Reports waiting?
+on:
+  schedule:
+    - cron: "17 * * * *" # every hour, though GitHub is often late
+  workflow_dispatch: # or whenever I press the button
+permissions:
+  issues: write
+concurrency: reports
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      SITE: https://storyboard.apps.muftau.dev
+      TITLE: Someone reported a film
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      OWNER: ${{ github.repository_owner }}
+    steps:
+      - run: |
+          waiting=$(curl -fsS -m 20 --retry 3 --retry-all-errors "$SITE/api/waiting" | jq -e .waiting)
+          issue=$(gh issue list --state open --json number,title --jq "map(select(.title == \"$TITLE\"))[0].number // empty")
+          if [ "$waiting" -gt 0 ] && [ -z "$issue" ]; then
+            gh issue create --title "$TITLE" --assignee "$OWNER" --body "Look at it here: $SITE/reports"
+          elif [ "$waiting" = 0 ] && [ -n "$issue" ]; then
+            gh issue close "$issue" --comment "All reports are dealt with."
+          fi

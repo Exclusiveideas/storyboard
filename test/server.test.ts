@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { WebSocket } from "ws";
 import { expect, test } from "vitest";
 import { Board } from "../board/board.ts";
@@ -105,4 +108,19 @@ test("nonsense from a stranger's browser is refused", () => {
   expect(isHere({ shot: "ada:1", pencil: [1, 2], line: { tool: "red", points: [1, 2] } })).toBe(true);
   for (const x of [null, {}, { shot: 1 }, { shot: null, pencil: "left" }, { shot: null, line: null }, { shot: null, line: { tool: "red", points: "x" } }])
     expect(isHere(x), JSON.stringify(x)).toBe(false);
+});
+
+test("coming back to another version of the server includes what the first one just saved", () => {
+  const folder = mkdtempSync(join(tmpdir(), "storyboard-"));
+  const [old, next] = [new Store(join(folder, "a.db")), new Store(join(folder, "a.db"))];
+  const [before, after] = [new Rooms(old), new Rooms(next)];
+  visit(after, "tunde"); // so the new version has this board open already
+  const ada = visit(before, "ada");
+  ada.board.add();
+  before.save();
+  expect(ada.find("saved")).toHaveLength(1);
+  expect(visit(after, "ada2").shared()).toHaveLength(1);
+  old.close();
+  next.close();
+  rmSync(folder, { recursive: true });
 });

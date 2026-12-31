@@ -16,7 +16,7 @@ import { doSomething, look } from "./random.ts";
 
 const mode = process.argv[2] === "update" ? "update" : "kill";
 const seconds = Number(process.argv[3] ?? 20);
-const base = mode === "kill" ? 4100 : 4200;
+const base = Number(process.argv[4] ?? (mode === "kill" ? 4100 : 4200));
 const folder = mkdtempSync(join(tmpdir(), "storyboard-"));
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const roll = (sides: number) => Math.floor(Math.random() * sides);
@@ -48,10 +48,17 @@ const url = (board: string) => `ws://127.0.0.1:${base}/live/${board}`;
 let changes = 0;
 let closed = 0;
 let closedUnsaved = 0;
+const refused: string[] = []; // also by pages that have closed since
+const listen = (live: LiveBoard) => {
+  const notice = live.notice;
+  if (notice && /n[’']t/.test(notice)) refused.push(notice);
+  live.notice = null;
+};
 function visit(on: string, device: Device, i: number) {
   const live = new LiveBoard(url(on), `Person ${i}`, device.open(on));
   const pass = live.board.onChange;
   live.board.onChange = (c) => { changes++; pass(c); };
+  live.listen(() => live.notice && listen(live));
   return live;
 }
 const people = Array.from({ length: 20 }, (_, i) => {
@@ -123,7 +130,6 @@ for (const name of boards) {
   late.close();
 }
 const unsaved = people.reduce((n, p) => n + p.live.waiting + p.device.kept.size, 0);
-const refused = people.filter((p) => /n’t|n't/.test(p.live.notice ?? "")).map((p) => p.live.notice);
 console.log({ mode, changes, kept, kills, cuts, closed, closedUnsaved, wrong, unsaved, refused });
 server.kill();
 rmSync(folder, { recursive: true });

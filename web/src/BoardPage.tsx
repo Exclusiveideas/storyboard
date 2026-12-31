@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { limits } from "../../board/limits.ts";
 import { Desk } from "./Desk.tsx";
 import { Mark, Play } from "./icons.tsx";
+import { held } from "./held.ts";
 import { Invite } from "./Invite.tsx";
 import { LiveBoard } from "./live.ts";
 import { Message } from "./Message.tsx";
@@ -17,11 +18,11 @@ const address = (name: string) => `${location.protocol === "https:" ? "wss" : "w
 function useLive(name: string) {
   const [live, setLive] = useState<LiveBoard | null>(null);
   useEffect(() => {
-    const opened = new LiveBoard(address(name), myName());
+    const opened = new LiveBoard(address(name), myName(), held(name));
     setLive(opened);
-    // Changes that aren't saved yet only live on this page.
+    // Unsaved changes wait in the browser. This is for when it has no room for them.
     const leave = (e: BeforeUnloadEvent) => {
-      if (opened.waiting) e.preventDefault();
+      if (opened.atRisk) e.preventDefault();
     };
     addEventListener("online", opened.hurry);
     document.addEventListener("visibilitychange", opened.hurry);
@@ -181,9 +182,11 @@ function Open({ live }: { live: LiveBoard }) {
         {live.status !== "online" && (
           <p className="strip" role="alert">
             <strong>You’re offline.</strong>{" "}
-            {live.waiting
-              ? `Keep going. ${count(live.waiting, "change")} will be saved when you’re back, so don’t close this page.`
-              : "Keep going. Your changes will be saved when you’re back."}
+            {!live.waiting
+              ? "Keep going. Your changes will be saved when you’re back."
+              : live.atRisk
+                ? `Keep going. ${count(live.waiting, "change")} will be saved when you’re back, so don’t close this page.`
+                : `Keep going. ${count(live.waiting, "change")} will be saved when you’re back. If you close this page, open it again in this browser.`}
           </p>
         )}
         {live.notice && (
